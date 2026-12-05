@@ -31,12 +31,20 @@ export type MemoryGameId =
   | 'sequence-span'
   | 'memory-test';
 
-export type ExerciseId = TextExerciseId | MemoryGameId | 'smart-flow';
+export type DiagnosticTestId =
+  | 'diag-emotion'
+  | 'diag-modality'
+  | 'diag-temperament'
+  | 'diag-career'
+  | 'diag-thinking';
+
+export type ExerciseId = TextExerciseId | MemoryGameId | DiagnosticTestId | 'smart-flow';
 
 export type PageRoute =
   | 'home'
   | 'texts'
   | 'memory'
+  | 'psychologist'
   | 'library'
   | 'progress';
 

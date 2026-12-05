@@ -8,6 +8,7 @@ import {
   Lightbulb,
   Moon,
   Play,
+  Stethoscope,
   Sun,
   Volume2,
   VolumeX,
@@ -24,10 +25,11 @@ interface NavbarProps {
   onReplayIntro: () => void;
 }
 
-const NAV_ITEMS: Array<{ id: PageRoute; label: string; icon: typeof Home }> = [
+const NAV_ITEMS: Array<{ id: PageRoute; label: string; icon: typeof Home; highlight?: boolean }> = [
   { id: 'home', label: 'Главная', icon: Home },
   { id: 'texts', label: 'Тексты', icon: Brain },
   { id: 'memory', label: 'Мемори', icon: Gamepad2 },
+  { id: 'psychologist', label: 'Психолог', icon: Stethoscope, highlight: true },
   { id: 'library', label: 'Мои тексты', icon: BookMarked },
   { id: 'progress', label: 'Прогресс', icon: BarChart3 },
 ];
@@ -80,10 +82,12 @@ export function Navbar({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-sm font-display font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-sm font-display font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                   active
                     ? 'bg-[var(--surface-card)] text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    : item.highlight
+                      ? 'text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Icon className="w-4 h-4" />

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type {
   ActiveSession,
+  DiagnosticTestId,
   MemoryGameId,
   PageRoute,
   TextExerciseId,
@@ -26,6 +27,13 @@ import { TextTrainersPage } from './components/pages/TextTrainersPage';
 import { MemoryGamesPage } from './components/pages/MemoryGamesPage';
 import { LibraryStudioPage } from './components/pages/LibraryStudioPage';
 import { ProgressPage } from './components/pages/ProgressPage';
+import { PsychologistHubPage } from './components/pages/PsychologistHubPage';
+
+import { EmotionStateTest } from './components/diagnostics/EmotionStateTest';
+import { ModalityMemoryTest } from './components/diagnostics/ModalityMemoryTest';
+import { TemperamentTest } from './components/diagnostics/TemperamentTest';
+import { CareerAptitudeTest } from './components/diagnostics/CareerAptitudeTest';
+import { AttentionThinkingTest } from './components/diagnostics/AttentionThinkingTest';
 
 import { WordOrderTrainer } from './components/trainers/text/WordOrderTrainer';
 import { VanishingTextTrainer } from './components/trainers/text/VanishingTextTrainer';
@@ -60,6 +68,15 @@ const ROUTE_LABELS: Record<PageRoute, string> = {
   memory: 'Зал мемори-игр…',
   library: 'Библиотека текстов…',
   progress: 'Аналитика памяти…',
+  psychologist: 'Кабинет детского психолога…',
+};
+
+const DIAG_LABELS: Record<DiagnosticTestId, string> = {
+  'diag-emotion': 'Компас эмоций и состояния',
+  'diag-modality': 'Каналы памяти (слух/зрение/образы)',
+  'diag-temperament': 'Тест темперамента',
+  'diag-career': 'Профориентация и способности',
+  'diag-thinking': 'Мышление и тест Струпа',
 };
 
 export default function App() {
@@ -77,6 +94,7 @@ export default function App() {
   const [introKey, setIntroKey] = useState(0);
 
   const [route, setRoute] = useState<PageRoute>('home');
+  const [psychTab, setPsychTab] = useState<'tests' | 'report' | 'archive'>('tests');
   const [session, setSession] = useState<ActiveSession | null>(null);
   const [dailyActive, setDailyActive] = useState(false);
 
@@ -158,6 +176,7 @@ export default function App() {
       runWithTransition(ROUTE_LABELS[target], () => {
         setSession(null);
         setDailyActive(false);
+        if (target === 'psychologist') setPsychTab('tests');
         setRoute(target);
       });
     },
@@ -187,6 +206,26 @@ export default function App() {
     },
     [runWithTransition]
   );
+
+  const launchDiagnostic = useCallback(
+    (diagId: DiagnosticTestId) => {
+      runWithTransition(`Готовим «${DIAG_LABELS[diagId]}»…`, () => {
+        setDailyActive(false);
+        setRoute('psychologist');
+        setSession({ exerciseId: diagId });
+      });
+    },
+    [runWithTransition]
+  );
+
+  const openPsychHubReport = useCallback(() => {
+    runWithTransition('Открываем сводное заключение…', () => {
+      setSession(null);
+      setDailyActive(false);
+      setPsychTab('report');
+      setRoute('psychologist');
+    });
+  }, [runWithTransition]);
 
   const launchSmartFlow = useCallback(
     (textId?: string) => {
@@ -350,6 +389,41 @@ export default function App() {
         return <SimonChainGame onExit={exitActiveTrainer} />;
       case 'sequence-span':
         return <SequenceSpanGame onExit={exitActiveTrainer} />;
+      case 'diag-emotion':
+        return (
+          <EmotionStateTest
+            onExit={exitActiveTrainer}
+            onOpenHubReport={openPsychHubReport}
+          />
+        );
+      case 'diag-modality':
+        return (
+          <ModalityMemoryTest
+            onExit={exitActiveTrainer}
+            onOpenHubReport={openPsychHubReport}
+          />
+        );
+      case 'diag-temperament':
+        return (
+          <TemperamentTest
+            onExit={exitActiveTrainer}
+            onOpenHubReport={openPsychHubReport}
+          />
+        );
+      case 'diag-career':
+        return (
+          <CareerAptitudeTest
+            onExit={exitActiveTrainer}
+            onOpenHubReport={openPsychHubReport}
+          />
+        );
+      case 'diag-thinking':
+        return (
+          <AttentionThinkingTest
+            onExit={exitActiveTrainer}
+            onOpenHubReport={openPsychHubReport}
+          />
+        );
       default:
         return null;
     }
@@ -439,6 +513,15 @@ export default function App() {
                   allTexts={allTexts}
                   onLaunchSmartFlow={launchSmartFlow}
                   onLaunchMemoryTest={() => launchMemoryGame('memory-test')}
+                />
+              )}
+
+              {route === 'psychologist' && (
+                <PsychologistHubPage
+                  key={`psych-${psychTab}`}
+                  initialTab={psychTab}
+                  onLaunchDiagnostic={launchDiagnostic}
+                  onLaunchMemoryGame={launchMemoryGame}
                 />
               )}
             </motion.div>

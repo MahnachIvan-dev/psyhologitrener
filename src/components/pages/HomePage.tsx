@@ -14,6 +14,7 @@ import {
   Play,
   RotateCcw,
   Sparkles,
+  Stethoscope,
   Trophy,
 } from 'lucide-react';
 import type {
@@ -351,8 +352,17 @@ export function HomePage({
 
               <button
                 type="button"
-                onClick={() => onLaunchMemoryGame('memory-test')}
+                onClick={() => onNavigate('psychologist')}
                 className="btn-tactile h-13 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
+              >
+                <Stethoscope className="w-5 h-5" />
+                Психодиагностика
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onLaunchMemoryGame('memory-test')}
+                className="btn-tactile h-13 px-5 rounded-2xl bg-cyan-600 hover:bg-cyan-700 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
               >
                 <FlaskConical className="w-5 h-5" />
                 Тест памяти
@@ -611,6 +621,52 @@ export function HomePage({
                 </motion.button>
               );
             })}
+          </div>
+        </section>
+
+        {/* ==================== PSYCHOLOGIST DIAGNOSTIC SUITE BANNER ==================== */}
+        <section>
+          <div className="rounded-3xl bg-gradient-to-br from-[#0b1021] via-[#131936] to-[#0a1d26] text-white border border-indigo-400/25 p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+            <div className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-indigo-500/25 blur-3xl pointer-events-none" />
+            <div className="absolute -left-20 -bottom-24 w-64 h-64 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
+            <div className="relative z-10 grid lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-8 space-y-3">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-300/30 text-indigo-200 text-xs font-extrabold uppercase tracking-wider">
+                  <Stethoscope className="w-3.5 h-3.5" />
+                  Новое · Кабинет детского психолога
+                </span>
+                <h2 className="font-display font-black text-2xl sm:text-3xl leading-tight">
+                  Комплексная психодиагностика и отчёты в Word, PDF, HTML и Excel
+                </h2>
+                <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                  6 научно-адаптированных методик для 6–15 лет: <strong>эмоции и тревожность</strong>,{' '}
+                  <strong>каналы памяти</strong> (слуховая · зрительная · образная · комбо),{' '}
+                  <strong>темперамент</strong> (квадрант Айзенка + L-шкала),{' '}
+                  <strong>профориентация и профессии</strong> (Климов · Холланд · Гарднер) и{' '}
+                  <strong>мышление + тест Струпа</strong>. Карточки детей, кросс-анализ и готовые заключения!
+                </p>
+                <div className="flex flex-wrap gap-2 text-[11px] font-bold pt-1">
+                  {['🎨 Эмоции', '🎧 Слух / Зрение / Образы', '🧭 Темперамент', '🎯 Профориентация', '⚡ Логика + Струп', '📄 Экспорт PDF/DOC/HTML/CSV'].map((t) => (
+                    <span
+                      key={t}
+                      className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-white/90"
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="lg:col-span-4 flex lg:justify-end">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('psychologist')}
+                  className="btn-tactile w-full lg:w-auto h-13 px-7 rounded-2xl bg-white hover:bg-indigo-50 text-slate-950 font-display font-extrabold text-sm sm:text-base inline-flex items-center justify-center gap-2 shadow-xl cursor-pointer"
+                >
+                  Открыть кабинет
+                  <ArrowRight className="w-5 h-5 text-indigo-600" />
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
