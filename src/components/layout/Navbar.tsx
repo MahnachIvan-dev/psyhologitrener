@@ -73,7 +73,7 @@ export function Navbar({
         </button>
 
         {/* Primary Desktop Links */}
-        <div className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)]">
+        <div className="hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] shrink-0">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = route === item.id;
@@ -82,15 +82,17 @@ export function Navbar({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`px-3 py-1.5 rounded-xl text-sm font-display font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`whitespace-nowrap px-2.5 xl:px-3 py-1.5 rounded-xl text-xs xl:text-sm font-display font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                   active
-                    ? 'bg-[var(--surface-card)] text-slate-900 dark:text-white shadow-sm'
+                    ? item.highlight
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-[var(--surface-card)] text-slate-900 dark:text-white shadow-sm'
                     : item.highlight
-                      ? 'text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15'
+                      ? 'bg-indigo-50/90 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-400/30 hover:bg-indigo-100 dark:hover:bg-indigo-500/25'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 {item.label}
               </button>
             );

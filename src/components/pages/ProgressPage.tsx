@@ -13,12 +13,14 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  ArrowRight,
   Award,
   BarChart3,
   Clock,
   Flame,
   FlaskConical,
   Star,
+  Stethoscope,
   Target,
   Trash2,
   Trophy,
@@ -31,6 +33,7 @@ interface ProgressPageProps {
   allTexts: TextItem[];
   onLaunchSmartFlow: (textId: string) => void;
   onLaunchMemoryTest?: () => void;
+  onOpenPsychologist?: () => void;
 }
 
 const PILLAR_LABELS: Record<SkillPillar, string> = {
@@ -47,6 +50,7 @@ export function ProgressPage({
   allTexts,
   onLaunchSmartFlow,
   onLaunchMemoryTest,
+  onOpenPsychologist,
 }: ProgressPageProps) {
   const {
     xp,
@@ -149,40 +153,54 @@ export function ProgressPage({
             </h1>
           </div>
 
-          {sessions.length > 0 && (
-            <div>
-              {confirmReset ? (
-                <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            {onOpenPsychologist && (
+              <button
+                type="button"
+                onClick={onOpenPsychologist}
+                className="btn-tactile h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Stethoscope className="w-4 h-4" />
+                Кабинет психолога и отчёты
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+
+            {sessions.length > 0 && (
+              <div>
+                {confirmReset ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetProgress();
+                        setConfirmReset(false);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Да, сбросить
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold cursor-pointer"
+                    >
+                      Отмена
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      resetProgress();
-                      setConfirmReset(false);
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                    onClick={() => setConfirmReset(true)}
+                    className="text-xs font-bold text-slate-400 hover:text-rose-500 inline-flex items-center gap-1 cursor-pointer"
                   >
-                    Да, сбросить
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Сбросить статистику
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="px-3 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold cursor-pointer"
-                  >
-                    Отмена
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="text-xs font-bold text-slate-400 hover:text-rose-500 inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Сбросить статистику
-                </button>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Hero KPI Row */}

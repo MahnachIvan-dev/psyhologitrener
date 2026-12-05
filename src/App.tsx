@@ -513,6 +513,7 @@ export default function App() {
                   allTexts={allTexts}
                   onLaunchSmartFlow={launchSmartFlow}
                   onLaunchMemoryTest={() => launchMemoryGame('memory-test')}
+                  onOpenPsychologist={() => navigate('psychologist')}
                 />
               )}
 
