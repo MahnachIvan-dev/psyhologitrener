@@ -17,6 +17,7 @@ import {
   BarChart3,
   Clock,
   Flame,
+  FlaskConical,
   Star,
   Target,
   Trash2,
@@ -29,6 +30,7 @@ import { useAppStore } from '../../store/useAppStore';
 interface ProgressPageProps {
   allTexts: TextItem[];
   onLaunchSmartFlow: (textId: string) => void;
+  onLaunchMemoryTest?: () => void;
 }
 
 const PILLAR_LABELS: Record<SkillPillar, string> = {
@@ -41,7 +43,11 @@ const PILLAR_LABELS: Record<SkillPillar, string> = {
 
 const WEEK_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
-export function ProgressPage({ allTexts, onLaunchSmartFlow }: ProgressPageProps) {
+export function ProgressPage({
+  allTexts,
+  onLaunchSmartFlow,
+  onLaunchMemoryTest,
+}: ProgressPageProps) {
   const {
     xp,
     streakDays,
@@ -50,6 +56,7 @@ export function ProgressPage({ allTexts, onLaunchSmartFlow }: ProgressPageProps)
     textMastery,
     unlockedAchievements,
     bestRecords,
+    capacityTests,
     resetProgress,
   } = useAppStore();
 
@@ -352,9 +359,13 @@ export function ProgressPage({ allTexts, onLaunchSmartFlow }: ProgressPageProps)
             </h2>
             <div className="space-y-2.5 text-sm">
               {[
+                ['Морской бой: память', bestRecords.battleshipBestScore ? `${bestRecords.battleshipBestScore} очк.` : '—'],
+                ['Шульте 3×3 / 4×4', `${bestRecords.schulteBest3 !== null ? `${bestRecords.schulteBest3.toFixed(1)}с` : '—'} / ${bestRecords.schulteBest4 !== null ? `${bestRecords.schulteBest4.toFixed(1)}с` : '—'}`],
+                ['Шульте 5×5 / 6×6', `${bestRecords.schulteBest5 !== null ? `${bestRecords.schulteBest5.toFixed(1)}с` : '—'} / ${bestRecords.schulteBest6 !== null ? `${bestRecords.schulteBest6.toFixed(1)}с` : '—'}`],
+                ['Лишнее слово (ср.)', bestRecords.oddWordBestAvgMs !== null ? `${(bestRecords.oddWordBestAvgMs / 1000).toFixed(2)} сек` : '—'],
                 ['Матрица памяти', bestRecords.patternMatrixLevel ? `Уровень ${bestRecords.patternMatrixLevel}` : '—'],
                 ['Цепочка импульсов', bestRecords.simonChain ? `${bestRecords.simonChain} шагов` : '—'],
-                ['Цепочка слов', bestRecords.wordSpan ? `${bestRecords.wordSpan} слов` : '—'],
+                ['Слова столбиком', bestRecords.wordSpan ? `${bestRecords.wordSpan} слов` : '—'],
                 ['Ряд чисел', bestRecords.digitSpan ? `${bestRecords.digitSpan} цифр` : '—'],
                 ['Скорость Фотовспышки', bestRecords.bestFlashWpm ? `${bestRecords.bestFlashWpm} сл/мин` : '—'],
                 ['Мемори-пары (быстр.)', bestRecords.bestMemoryPairsSec !== null ? `${bestRecords.bestMemoryPairsSec} сек` : '—'],
@@ -415,7 +426,72 @@ export function ProgressPage({ allTexts, onLaunchSmartFlow }: ProgressPageProps)
           </div>
         </div>
 
-        {/* 12 Achievements Grid */}
+        {/* Memory Capacity Diagnostic Tests History */}
+        <section className="rounded-3xl bg-[var(--surface-card)] border border-indigo-200/80 dark:border-indigo-500/30 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display font-extrabold text-lg flex items-center gap-2">
+                <FlaskConical className="w-5 h-5 text-indigo-500" />
+                История тестов объёма памяти
+              </h2>
+              <p className="text-xs text-slate-500">
+                Отслеживай рост зрительной, словесной и числовой памяти по возрастным нормам
+              </p>
+            </div>
+            {onLaunchMemoryTest && (
+              <button
+                type="button"
+                onClick={onLaunchMemoryTest}
+                className="btn-tactile h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FlaskConical className="w-3.5 h-3.5" />
+                {capacityTests.length > 0 ? 'Пересдать тест' : 'Пройти первый тест'}
+              </button>
+            )}
+          </div>
+
+          {capacityTests.length === 0 ? (
+            <p className="text-sm text-slate-500 py-5 text-center bg-[var(--surface-subtle)]/60 rounded-2xl">
+              Ты ещё не проходил тест объёма памяти. Пройди 3-минутную диагностику — здесь
+              появится твой индекс Миллера и динамика!
+            </p>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {capacityTests.slice(0, 6).map((t) => (
+                <div
+                  key={t.id}
+                  className="rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] p-4 space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono-num font-black text-2xl text-indigo-600 dark:text-indigo-400">
+                      {t.totalScore}
+                      <span className="text-xs text-slate-400">/100</span>
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold">
+                      {t.levelLabel}
+                    </span>
+                  </div>
+                  <div className="text-xs font-mono-num text-slate-600 dark:text-slate-300 flex flex-wrap gap-x-3 gap-y-1">
+                    <span>Зрит: <strong>{t.visualSpan}</strong></span>
+                    <span>Слова: <strong>{t.wordSpan}/{t.wordTotal}</strong></span>
+                    <span>Числа: <strong>{t.digitSpan}</strong></span>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-slate-400 font-semibold pt-1 border-t border-[var(--border-subtle)]">
+                    <span>Норма {t.ageGroup} лет · Миллер {t.millerIndex}</span>
+                    <span>
+                      {new Date(t.timestamp).toLocaleDateString('ru-RU', {
+                        day: 'numeric',
+                        month: 'short',
+                      })}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* 16 Achievements Grid */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-extrabold text-2xl flex items-center gap-2">
