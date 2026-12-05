@@ -1,0 +1,901 @@
+@use 'variables' as *;
+
+// ===== Шапка игры =====
+.game-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(960px, 100%);
+  margin: 0 auto 18px;
+
+  .game-heading {
+    flex: 1;
+    min-width: 0;
+
+    .game-title {
+      font-weight: 900;
+      font-size: clamp(17px, 2.4vw, 21px);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .game-sub {
+      color: $text-faint;
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  }
+
+  .round-pill {
+    padding: 8px 14px;
+    border-radius: $r-chip;
+    background: rgba(34, 211, 238, 0.1);
+    border: 1px solid rgba(34, 211, 238, 0.35);
+    color: $cyan;
+    font-weight: 900;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+
+  .hint-btn {
+    padding: 9px 15px;
+    border-radius: $r-chip;
+    background: rgba(255, 200, 87, 0.1);
+    border: 1px solid rgba(255, 200, 87, 0.4);
+    color: $amber;
+    font-weight: 800;
+    font-size: 13.5px;
+    transition:
+      transform 0.15s ease,
+      background 0.15s ease;
+    &:hover {
+      background: rgba(255, 200, 87, 0.2);
+    }
+    &:active {
+      transform: scale(0.95);
+    }
+    &[disabled] {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+  }
+}
+
+.game-body {
+  width: min(960px, 100%);
+  margin: 0 auto;
+}
+
+// ===== Интро-экран игры =====
+.game-intro {
+  border-radius: $r-card;
+  background: linear-gradient(165deg, $surface, $surface-2);
+  border: 1px solid $line;
+  box-shadow: $shadow-card;
+  padding: clamp(24px, 5vw, 44px);
+  text-align: center;
+  animation: screen-in 0.4s ease;
+
+  .intro-icon {
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 18px;
+    border-radius: 26px;
+    display: grid;
+    place-items: center;
+    font-size: 40px;
+    background: rgba(124, 92, 255, 0.16);
+    border: 1px solid rgba(124, 92, 255, 0.4);
+    animation: intro-bounce 2.6s ease-in-out infinite;
+  }
+
+  h2 {
+    margin: 0 0 10px;
+    font-size: clamp(22px, 3.6vw, 30px);
+    font-weight: 900;
+  }
+
+  .intro-how {
+    margin: 0 auto 22px;
+    max-width: 520px;
+    color: $text-dim;
+    font-size: 15.5px;
+    line-height: 1.6;
+    font-weight: 600;
+  }
+
+  .intro-meta {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+
+    span {
+      padding: 7px 14px;
+      border-radius: $r-chip;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid $line;
+      color: $text-dim;
+      font-size: 13px;
+      font-weight: 800;
+    }
+  }
+}
+
+@keyframes intro-bounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(3deg);
+  }
+}
+
+// ===== Фаза запоминания =====
+.memorize {
+  position: relative;
+  border-radius: $r-card;
+  background: linear-gradient(165deg, rgba(124, 92, 255, 0.14), $surface 55%);
+  border: 1px solid rgba(124, 92, 255, 0.45);
+  box-shadow: $shadow-card;
+  padding: clamp(20px, 4vw, 34px);
+  text-align: center;
+  overflow: hidden;
+  animation: screen-in 0.35s ease;
+
+  .mem-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: $cyan;
+    font-weight: 900;
+    font-size: 12.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .mem-text {
+    font-size: clamp(19px, 3vw, 27px);
+    line-height: 1.6;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+
+    .w {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(12px) scale(0.9);
+      animation: word-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4) forwards;
+      animation-delay: var(--d, 0s);
+      margin-right: 0.28em;
+
+      &.line-break {
+        display: block;
+        margin: 0.35em 0;
+      }
+    }
+  }
+
+  @keyframes word-in {
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .mem-bar {
+    height: 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    margin-top: 22px;
+    overflow: hidden;
+
+    i {
+      display: block;
+      height: 100%;
+      width: 100%;
+      border-radius: 6px;
+      background: $grad-main;
+      transform-origin: left;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.7);
+    }
+  }
+
+  .mem-actions {
+    margin-top: 18px;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+}
+
+// ===== Сборка (слоты + фишки) =====
+.build {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 3vw, 24px);
+  animation: screen-in 0.35s ease;
+}
+
+.target-peek {
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  padding: 14px 18px;
+  text-align: center;
+  font-weight: 800;
+  font-size: clamp(15px, 2.2vw, 18px);
+  color: $text-dim;
+  line-height: 1.55;
+  transition: opacity 0.3s ease;
+
+  &.faded {
+    opacity: 0.35;
+    filter: blur(1.5px);
+    user-select: none;
+  }
+}
+
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  align-items: stretch;
+  min-height: 64px;
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1.5px dashed rgba(255, 255, 255, 0.16);
+
+  &.blocks {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .slot {
+    min-width: 76px;
+    min-height: 52px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: clamp(15px, 2.2vw, 18px);
+    color: $text-faint;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease,
+      transform 0.2s ease;
+    position: relative;
+
+    &.filled {
+      color: $text;
+      background: rgba(124, 92, 255, 0.16);
+      border-color: rgba(124, 92, 255, 0.6);
+      cursor: pointer;
+      animation: slot-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.5);
+    }
+
+    &.blocks-slot {
+      display: block;
+      text-align: left;
+      line-height: 1.5;
+      width: 100%;
+      white-space: normal;
+    }
+
+    &.correct {
+      background: rgba(52, 211, 153, 0.18) !important;
+      border-color: rgba(52, 211, 153, 0.8) !important;
+      animation: slot-correct 0.45s ease;
+    }
+
+    &.wrong {
+      background: rgba(255, 93, 115, 0.18) !important;
+      border-color: rgba(255, 93, 115, 0.85) !important;
+    }
+
+    .slot-num {
+      position: absolute;
+      top: -8px;
+      left: -6px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: $surface-3;
+      color: $text-faint;
+      font-size: 11px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      border: 1px solid $line;
+    }
+  }
+}
+
+@keyframes slot-pop {
+  0% {
+    transform: scale(0.75);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes slot-correct {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  min-height: 56px;
+}
+
+.chip {
+  padding: 11px 18px;
+  border-radius: $r-chip;
+  background: linear-gradient(160deg, $surface-3, $surface-2);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  font-weight: 800;
+  font-size: clamp(15px, 2.2vw, 17.5px);
+  color: $text;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.4),
+    border-color 0.16s ease,
+    background 0.16s ease,
+    opacity 0.2s ease,
+    box-shadow 0.16s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: rgba(34, 211, 238, 0.6);
+    box-shadow: 0 10px 22px rgba(34, 211, 238, 0.22);
+  }
+  &:active {
+    transform: scale(0.95);
+  }
+  &.used {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.6);
+  }
+  &.blocks-chip {
+    width: 100%;
+    text-align: left;
+    border-radius: 16px;
+    line-height: 1.5;
+    white-space: normal;
+    padding: 13px 18px;
+  }
+}
+
+.shake {
+  animation: shake 0.45s ease;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-9px);
+  }
+  40% {
+    transform: translateX(8px);
+  }
+  60% {
+    transform: translateX(-6px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+.build-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.status-line {
+  text-align: center;
+  font-weight: 900;
+  font-size: clamp(16px, 2.6vw, 20px);
+  min-height: 26px;
+  letter-spacing: -0.01em;
+
+  &.ok {
+    color: $green;
+  }
+  &.bad {
+    color: $red;
+  }
+  &.info {
+    color: $cyan;
+  }
+}
+
+// ===== Пропущенные слова =====
+.cloze {
+  border-radius: $r-card;
+  background: linear-gradient(165deg, $surface, $surface-2);
+  border: 1px solid $line;
+  box-shadow: $shadow-card;
+  padding: clamp(20px, 4vw, 32px);
+  animation: screen-in 0.35s ease;
+
+  .cloze-text {
+    font-size: clamp(19px, 3vw, 26px);
+    line-height: 1.9;
+    font-weight: 800;
+    text-align: center;
+
+    .blank {
+      display: inline-block;
+      min-width: 110px;
+      padding: 2px 12px;
+      margin: 0 4px;
+      border-radius: 10px;
+      border: 2px dashed rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.05);
+      color: $text-faint;
+      text-align: center;
+      transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+      cursor: pointer;
+      vertical-align: baseline;
+
+      &.filled {
+        border-style: solid;
+        border-color: rgba(124, 92, 255, 0.7);
+        background: rgba(124, 92, 255, 0.18);
+        color: $text;
+        animation: slot-pop 0.3s ease;
+      }
+      &.correct {
+        border-color: rgba(52, 211, 153, 0.85) !important;
+        background: rgba(52, 211, 153, 0.18) !important;
+        color: #b8ffe8 !important;
+      }
+      &.wrong {
+        border-color: rgba(255, 93, 115, 0.9) !important;
+        background: rgba(255, 93, 115, 0.18) !important;
+        color: #ffc3cb !important;
+      }
+    }
+  }
+}
+
+// ===== Мемори =====
+.memo-grid {
+  display: grid;
+  gap: clamp(8px, 1.6vw, 14px);
+  width: fit-content;
+  margin: 0 auto;
+  perspective: 900px;
+}
+
+.memo-card {
+  position: relative;
+  width: clamp(64px, 14vw, 96px);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  background: none;
+
+  &.flipped,
+  &.matched {
+    transform: rotateY(180deg);
+  }
+  &.matched {
+    cursor: default;
+    animation: matched-pop 0.4s ease;
+  }
+  &.mismatch {
+    animation: card-shake 0.4s ease;
+  }
+
+  .face {
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    font-size: clamp(28px, 6vw, 42px);
+    border: 1.5px solid $line;
+    user-select: none;
+  }
+
+  .back {
+    background: linear-gradient(150deg, $surface-3, $surface);
+    color: rgba(255, 255, 255, 0.25);
+    font-family: $font-logo;
+    font-size: clamp(14px, 3vw, 19px);
+    letter-spacing: 0.1em;
+    box-shadow: inset 0 0 24px rgba(124, 92, 255, 0.25);
+  }
+
+  .front {
+    background: linear-gradient(150deg, #26264a, #171728);
+    transform: rotateY(180deg);
+    box-shadow: inset 0 0 24px rgba(34, 211, 238, 0.18);
+  }
+
+  &.matched .front {
+    border-color: rgba(52, 211, 153, 0.75);
+    box-shadow: inset 0 0 26px rgba(52, 211, 153, 0.3);
+  }
+}
+
+@keyframes matched-pop {
+  0% {
+    transform: rotateY(180deg) scale(1);
+  }
+  50% {
+    transform: rotateY(180deg) scale(1.1);
+  }
+  100% {
+    transform: rotateY(180deg) scale(1);
+  }
+}
+
+@keyframes card-shake {
+  0%,
+  100% {
+    transform: rotateY(180deg) translateX(0);
+  }
+  25% {
+    transform: rotateY(180deg) translateX(-7px);
+  }
+  75% {
+    transform: rotateY(180deg) translateX(7px);
+  }
+}
+
+.memo-stats {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+
+  span {
+    padding: 8px 16px;
+    border-radius: $r-chip;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid $line;
+    color: $text-dim;
+    font-weight: 800;
+    font-size: 14px;
+    b {
+      color: $text;
+    }
+  }
+}
+
+// ===== Саймон =====
+.simon-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  animation: screen-in 0.35s ease;
+}
+
+.simon-pads {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  width: min(380px, 100%);
+}
+
+.simon-pad {
+  aspect-ratio: 1.15;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.12s ease,
+    filter 0.12s ease,
+    box-shadow 0.12s ease;
+  filter: brightness(0.55) saturate(0.75);
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), transparent 55%);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+
+  &.lit {
+    filter: brightness(1.35) saturate(1.25);
+    transform: scale(1.045);
+    box-shadow: 0 0 34px var(--glow, rgba(255, 255, 255, 0.6));
+    &::after {
+      opacity: 1;
+    }
+  }
+  &.bad {
+    filter: brightness(1.2) saturate(0.2) !important;
+    background: $red !important;
+    animation: shake 0.4s ease;
+  }
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &[data-i='0'] {
+    background: linear-gradient(150deg, #8b6bff, #5b3df0);
+    --glow: rgba(124, 92, 255, 0.85);
+  }
+  &[data-i='1'] {
+    background: linear-gradient(150deg, #46e0f5, #0ea5c4);
+    --glow: rgba(34, 211, 238, 0.85);
+  }
+  &[data-i='2'] {
+    background: linear-gradient(150deg, #ff7ab8, #e91e75);
+    --glow: rgba(255, 77, 157, 0.85);
+  }
+  &[data-i='3'] {
+    background: linear-gradient(150deg, #ffd97a, #f0a500);
+    --glow: rgba(255, 200, 87, 0.85);
+  }
+}
+
+.simon-seq {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 18px;
+
+  i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid $line;
+    transition:
+      background 0.2s ease,
+      transform 0.2s ease;
+    &.done {
+      background: $cyan;
+      border-color: $cyan;
+      transform: scale(1.25);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+    }
+  }
+}
+
+// ===== Запомни места =====
+.grid-mem {
+  display: grid;
+  gap: clamp(7px, 1.5vw, 12px);
+  width: fit-content;
+  margin: 0 auto;
+}
+
+.grid-cell {
+  width: clamp(58px, 13vw, 84px);
+  aspect-ratio: 1;
+  border-radius: 15px;
+  background: $surface-2;
+  border: 1.5px solid $line;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+  cursor: pointer;
+
+  &.lit {
+    background: linear-gradient(150deg, rgba(124, 92, 255, 0.85), rgba(34, 211, 238, 0.75));
+    border-color: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 0 22px rgba(124, 92, 255, 0.65);
+    transform: scale(1.05);
+  }
+  &.found {
+    background: linear-gradient(150deg, rgba(52, 211, 153, 0.8), rgba(34, 211, 238, 0.55));
+    border-color: rgba(184, 255, 232, 0.8);
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.55);
+  }
+  &.bad {
+    background: rgba(255, 93, 115, 0.75) !important;
+    border-color: #ffb3bd !important;
+    animation: shake 0.4s ease;
+  }
+  &.idle-hint {
+    background: rgba(124, 92, 255, 0.3);
+  }
+  &:disabled {
+    cursor: default;
+  }
+}
+
+// ===== Результат =====
+.result-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 4, 9, 0.72);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  animation: fade-in 0.3s ease;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.result-card {
+  width: min(430px, 100%);
+  border-radius: 26px;
+  background: linear-gradient(165deg, $surface-2, $surface);
+  border: 1px solid rgba(124, 92, 255, 0.4);
+  box-shadow:
+    $shadow-card,
+    0 0 80px rgba(124, 92, 255, 0.25);
+  padding: clamp(26px, 5vw, 38px);
+  text-align: center;
+  animation: result-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.35);
+}
+
+@keyframes result-in {
+  from {
+    opacity: 0;
+    transform: translateY(34px) scale(0.9);
+  }
+}
+
+.result-card .res-icon {
+  font-size: 54px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.result-card h3 {
+  margin: 6px 0 4px;
+  font-size: clamp(23px, 4vw, 29px);
+  font-weight: 900;
+}
+
+.result-card .res-sub {
+  color: $text-dim;
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 20px;
+}
+
+.res-stars {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 20px;
+
+  .res-star {
+    font-size: clamp(42px, 9vw, 56px);
+    line-height: 1;
+    opacity: 0.18;
+    transform: scale(0.7);
+    filter: grayscale(1);
+
+    &.on {
+      opacity: 1;
+      transform: scale(1);
+      filter: none;
+      animation: star-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.6) forwards;
+      animation-delay: var(--d, 0s);
+      animation-fill-mode: both;
+    }
+  }
+}
+
+@keyframes star-pop {
+  0% {
+    transform: scale(0.3) rotate(-30deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.25) rotate(8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+.res-stats {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+
+  span {
+    padding: 8px 14px;
+    border-radius: $r-chip;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid $line;
+    color: $text-dim;
+    font-size: 13.5px;
+    font-weight: 800;
+    b {
+      color: $text;
+    }
+  }
+}
+
+.res-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+
+  .btn {
+    flex: 1;
+    min-width: 140px;
+  }
+}
+
+@media (max-width: 560px) {
+  .game-top {
+    flex-wrap: wrap;
+    gap: 10px;
+    .round-pill {
+      order: 3;
+    }
+  }
+  .slots .slot {
+    min-width: 64px;
+    padding: 9px 11px;
+    font-size: 15px;
+  }
+}

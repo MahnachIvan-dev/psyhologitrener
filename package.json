@@ -1,0 +1,27 @@
+{
+  "name": "vania-trainer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "VANIA — тренажёр памяти для запоминания текстов, стихов и изложений для детей 6–15 лет",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource/michroma": "^5.2.5",
+    "@fontsource/nunito": "^5.2.5",
+    "canvas-confetti": "^1.9.3",
+    "gsap": "^3.12.7"
+  },
+  "devDependencies": {
+    "@types/canvas-confetti": "^1.9.0",
+    "jsdom": "^31.0.1",
+    "sass": "^1.83.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7"
+  }
+}

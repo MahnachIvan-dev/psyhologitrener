@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#07070d" />
+    <meta
+      name="description"
+      content="VANIA — тренажёр памяти для детей 6–15 лет: запоминай тексты, стихи, изложения, собирай слова в предложения и играй в мемори."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-80 -92 160 184'%3E%3Crect x='-80' y='-92' width='160' height='184' rx='28' fill='%2307070d'/%3E%3Cg fill='%23fff'%3E%3Cpolygon points='25,-86.6 -25,0 75,0'/%3E%3Cpolygon points='-25,0 75,0 25,86.6'/%3E%3Cpolygon points='-25,0 -75,86.6 25,86.6'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <title>VANIA — Тренажёр памяти для текстов</title>
+  </head>
+  <body>
+    <div id="preloader" class="preloader" aria-hidden="true">
+      <canvas id="pre-canvas"></canvas>
+      <div id="pre-hint" class="pre-hint">нажмите, чтобы пропустить</div>
+    </div>
+
+    <div id="app" class="app" hidden>
+      <div id="screens"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,274 @@
+@use 'variables' as *;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: $font-body;
+  background: $bg;
+  color: $text;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid $cyan;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+// ===== Фон с живыми пятнами =====
+.bg-deco {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 700px at 85% -10%, rgba(124, 92, 255, 0.16), transparent 60%),
+    radial-gradient(900px 600px at -10% 30%, rgba(34, 211, 238, 0.12), transparent 60%),
+    radial-gradient(1000px 800px at 50% 120%, rgba(255, 77, 157, 0.1), transparent 60%),
+    $bg;
+
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: 0.5;
+    animation: blob-float 16s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  .blob-1 {
+    width: 340px;
+    height: 340px;
+    left: -80px;
+    top: 8%;
+    background: rgba(124, 92, 255, 0.35);
+  }
+  .blob-2 {
+    width: 300px;
+    height: 300px;
+    right: -70px;
+    top: 38%;
+    background: rgba(34, 211, 238, 0.28);
+    animation-delay: -5s;
+    animation-duration: 19s;
+  }
+  .blob-3 {
+    width: 260px;
+    height: 260px;
+    left: 30%;
+    bottom: -90px;
+    background: rgba(255, 77, 157, 0.26);
+    animation-delay: -9s;
+    animation-duration: 22s;
+  }
+}
+
+@keyframes blob-float {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(40px, -46px, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-30px, 34px, 0) scale(0.94);
+  }
+}
+
+// ===== Прелоадер =====
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .pre-hint {
+    position: absolute;
+    left: 50%;
+    bottom: max(28px, env(safe-area-inset-bottom) + 18px);
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.42);
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0;
+    animation: hint-in 0.8s ease 1.1s forwards;
+    pointer-events: none;
+    user-select: none;
+  }
+}
+
+@keyframes hint-in {
+  to {
+    opacity: 1;
+  }
+}
+
+// ===== Каркас приложения =====
+.app {
+  position: relative;
+  min-height: 100dvh;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s ease;
+
+  &.ready {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.screen {
+  display: none;
+  min-height: 100dvh;
+  padding: clamp(16px, 3vw, 30px);
+  padding-bottom: max(40px, env(safe-area-inset-bottom));
+  animation: screen-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  &.active {
+    display: block;
+  }
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.container {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+}
+
+// ===== Общие кнопки =====
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 22px;
+  border-radius: $r-btn;
+  font-weight: 800;
+  font-size: 15.5px;
+  letter-spacing: 0.01em;
+  color: #0b0b14;
+  background: $grad-main;
+  box-shadow: 0 10px 26px rgba(124, 92, 255, 0.4);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    filter 0.18s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 34px rgba(124, 92, 255, 0.5);
+  }
+  &:active {
+    transform: translateY(0) scale(0.97);
+  }
+  &.ghost {
+    background: rgba(255, 255, 255, 0.06);
+    color: $text;
+    border: 1px solid $line;
+    box-shadow: none;
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+      box-shadow: none;
+    }
+  }
+  &.danger {
+    background: rgba(255, 93, 115, 0.14);
+    color: #ff8d9d;
+    border: 1px solid rgba(255, 93, 115, 0.35);
+    box-shadow: none;
+  }
+  &[disabled] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+}
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid $line;
+  transition:
+    background 0.16s ease,
+    transform 0.16s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  &:active {
+    transform: scale(0.93);
+  }
+}
+
+// Звёзды
+.star {
+  display: inline-block;
+  filter: drop-shadow(0 2px 6px rgba(255, 200, 87, 0.45));
+}
+.star.off {
+  filter: none;
+  opacity: 0.22;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

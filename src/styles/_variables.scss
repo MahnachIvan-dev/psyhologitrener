@@ -1,0 +1,46 @@
+// ===== Дизайн-токены VANIA =====
+$bg: #07070d;
+$bg-soft: #0c0c15;
+$surface: #12121f;
+$surface-2: #1a1a2c;
+$surface-3: #23233a;
+$line: rgba(255, 255, 255, 0.09);
+
+$text: #f3f4fa;
+$text-dim: #a2a8c0;
+$text-faint: #6d7390;
+
+$violet: #7c5cff;
+$cyan: #22d3ee;
+$pink: #ff4d9d;
+$amber: #ffc857;
+$green: #34d399;
+$red: #ff5d73;
+
+$grad-main: linear-gradient(120deg, $violet, $cyan);
+$grad-warm: linear-gradient(120deg, $pink, $amber);
+
+$r-card: 22px;
+$r-btn: 15px;
+$r-chip: 999px;
+
+$shadow-card: 0 14px 40px rgba(0, 0, 0, 0.35);
+$shadow-pop: 0 18px 50px rgba(124, 92, 255, 0.35);
+
+$font-body: 'Nunito', ui-rounded, 'Segoe UI', system-ui, sans-serif;
+$font-logo: 'Michroma', 'Nunito', system-ui, sans-serif;
+
+$bp-sm: 560px;
+$bp-md: 860px;
+$bp-lg: 1180px;
+
+@mixin sm {
+  @media (max-width: $bp-sm) {
+    @content;
+  }
+}
+@mixin md {
+  @media (max-width: $bp-md) {
+    @content;
+  }
+}
