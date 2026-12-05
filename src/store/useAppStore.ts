@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type {
   AchievementDef,
   AgeGroup,
+  CapacityTestRecord,
   SessionResult,
   TextExerciseId,
   TextItem,
@@ -35,6 +36,12 @@ export interface BestRecords {
   wordSpan: number;
   bestMemoryPairsSec: number | null;
   bestFlashWpm: number;
+  battleshipBestScore: number;
+  schulteBest3: number | null;
+  schulteBest4: number | null;
+  schulteBest5: number | null;
+  schulteBest6: number | null;
+  oddWordBestAvgMs: number | null;
 }
 
 interface AppState {
@@ -47,6 +54,7 @@ interface AppState {
   activeDates: string[];
   dailyCompletedDate: string | null;
   sessions: SessionResult[];
+  capacityTests: CapacityTestRecord[];
   textMastery: Record<string, TextMastery>;
   customTexts: TextItem[];
   unlockedAchievements: string[];
@@ -63,6 +71,9 @@ interface AppState {
   recordSession: (
     result: Omit<SessionResult, 'id' | 'timestamp'>
   ) => { session: SessionResult; newlyUnlocked: AchievementDef[] };
+  recordCapacityTest: (
+    rec: Omit<CapacityTestRecord, 'id' | 'timestamp'>
+  ) => CapacityTestRecord;
   completeDailyWorkout: () => { bonusXp: number; newlyUnlocked: AchievementDef[] };
   updateBestRecord: (patch: Partial<BestRecords>) => void;
 
@@ -81,10 +92,34 @@ const DEFAULT_RECORDS: BestRecords = {
   wordSpan: 0,
   bestMemoryPairsSec: null,
   bestFlashWpm: 0,
+  battleshipBestScore: 0,
+  schulteBest3: null,
+  schulteBest4: null,
+  schulteBest5: null,
+  schulteBest6: null,
+  oddWordBestAvgMs: null,
 };
+
+function minNullable(cur: number | null | undefined, incoming: number | null | undefined): number | null {
+  if (incoming === undefined || incoming === null) return cur ?? null;
+  if (cur === undefined || cur === null) return incoming;
+  return Math.min(cur, incoming);
+}
+
+const TEXT_EX_IDS = new Set<string>([
+  'word-order',
+  'vanishing-text',
+  'first-letters',
+  'swap-detective',
+  'sequence-puzzle',
+  'flash-phrase',
+  'retelling-plan',
+  'rhyme-rhythm',
+]);
 
 function evaluateNewAchievements(state: {
   sessions: SessionResult[];
+  capacityTests: CapacityTestRecord[];
   customTexts: TextItem[];
   bestRecords: BestRecords;
   dailyCompletedDate: string | null;
@@ -112,6 +147,18 @@ function evaluateNewAchievements(state: {
   }
   if (state.sessions.some((s) => s.exerciseId === 'memory-pairs')) {
     grant('memory-champ');
+  }
+  if (state.sessions.some((s) => s.exerciseId === 'battleship-memory' && s.accuracy >= 75)) {
+    grant('battleship-admiral');
+  }
+  if (state.sessions.some((s) => s.exerciseId === 'schulte-table')) {
+    grant('schulte-flash');
+  }
+  if (state.sessions.some((s) => s.exerciseId === 'odd-word-out' && s.accuracy >= 80)) {
+    grant('hawk-eye');
+  }
+  if (state.capacityTests.length >= 1 || state.sessions.some((s) => s.exerciseId === 'memory-test')) {
+    grant('memory-tested');
   }
   if (state.bestRecords.patternMatrixLevel >= 5) {
     grant('matrix-5');
@@ -147,6 +194,7 @@ export const useAppStore = create<AppState>()(
       activeDates: [],
       dailyCompletedDate: null,
       sessions: [],
+      capacityTests: [],
       textMastery: {},
       customTexts: [],
       unlockedAchievements: [],
@@ -182,9 +230,8 @@ export const useAppStore = create<AppState>()(
           timestamp: Date.now(),
         };
 
-        const nextSessions = [session, ...state.sessions].slice(0, 120);
+        const nextSessions = [session, ...state.sessions].slice(0, 150);
 
-        // Update streak
         let nextStreak = state.streakDays;
         if (state.lastActiveDate === today) {
           nextStreak = Math.max(1, state.streakDays);
@@ -198,7 +245,6 @@ export const useAppStore = create<AppState>()(
           ? state.activeDates
           : [...state.activeDates, today].slice(-30);
 
-        // Update text mastery if applicable
         const nextMastery = { ...state.textMastery };
         if (input.textId) {
           const prev = nextMastery[input.textId] ?? {
@@ -210,14 +256,8 @@ export const useAppStore = create<AppState>()(
           };
 
           const completedSet = new Set<TextExerciseId>(prev.completedExercises);
-          if (
-            input.exerciseId !== 'memory-pairs' &&
-            input.exerciseId !== 'pattern-matrix' &&
-            input.exerciseId !== 'simon-chain' &&
-            input.exerciseId !== 'sequence-span' &&
-            input.exerciseId !== 'smart-flow'
-          ) {
-            completedSet.add(input.exerciseId);
+          if (TEXT_EX_IDS.has(input.exerciseId)) {
+            completedSet.add(input.exerciseId as TextExerciseId);
           } else if (input.exerciseId === 'smart-flow') {
             completedSet.add('word-order');
             completedSet.add('vanishing-text');
@@ -247,6 +287,7 @@ export const useAppStore = create<AppState>()(
 
         const newlyUnlocked = evaluateNewAchievements({
           sessions: nextSessions,
+          capacityTests: state.capacityTests,
           customTexts: state.customTexts,
           bestRecords: state.bestRecords,
           dailyCompletedDate: state.dailyCompletedDate,
@@ -276,6 +317,37 @@ export const useAppStore = create<AppState>()(
         return { session, newlyUnlocked };
       },
 
+      recordCapacityTest: (rec) => {
+        const state = get();
+        const entry: CapacityTestRecord = {
+          ...rec,
+          id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: Date.now(),
+        };
+        const nextTests = [entry, ...(state.capacityTests ?? [])].slice(0, 30);
+
+        const newlyUnlocked = evaluateNewAchievements({
+          sessions: state.sessions,
+          capacityTests: nextTests,
+          customTexts: state.customTexts,
+          bestRecords: state.bestRecords,
+          dailyCompletedDate: state.dailyCompletedDate,
+          unlockedAchievements: state.unlockedAchievements,
+        });
+        const bonusXp = newlyUnlocked.reduce((acc, a) => acc + a.xpBonus, 0);
+
+        set({
+          capacityTests: nextTests,
+          xp: state.xp + bonusXp,
+          unlockedAchievements: [
+            ...state.unlockedAchievements,
+            ...newlyUnlocked.map((a) => a.id),
+          ],
+          pendingToastQueue: [...state.pendingToastQueue, ...newlyUnlocked],
+        });
+        return entry;
+      },
+
       completeDailyWorkout: () => {
         const state = get();
         const today = todayIso();
@@ -284,6 +356,7 @@ export const useAppStore = create<AppState>()(
 
         const newlyUnlocked = evaluateNewAchievements({
           sessions: state.sessions,
+          capacityTests: state.capacityTests,
           customTexts: state.customTexts,
           bestRecords: state.bestRecords,
           dailyCompletedDate: today,
@@ -306,25 +379,25 @@ export const useAppStore = create<AppState>()(
 
       updateBestRecord: (patch) =>
         set((s) => {
+          const cur = { ...DEFAULT_RECORDS, ...s.bestRecords };
           const next: BestRecords = {
-            patternMatrixLevel: Math.max(
-              s.bestRecords.patternMatrixLevel,
-              patch.patternMatrixLevel ?? 0
-            ),
-            simonChain: Math.max(s.bestRecords.simonChain, patch.simonChain ?? 0),
-            digitSpan: Math.max(s.bestRecords.digitSpan, patch.digitSpan ?? 0),
-            wordSpan: Math.max(s.bestRecords.wordSpan, patch.wordSpan ?? 0),
-            bestFlashWpm: Math.max(s.bestRecords.bestFlashWpm, patch.bestFlashWpm ?? 0),
-            bestMemoryPairsSec:
-              patch.bestMemoryPairsSec !== undefined && patch.bestMemoryPairsSec !== null
-                ? s.bestRecords.bestMemoryPairsSec === null
-                  ? patch.bestMemoryPairsSec
-                  : Math.min(s.bestRecords.bestMemoryPairsSec, patch.bestMemoryPairsSec)
-                : s.bestRecords.bestMemoryPairsSec,
+            patternMatrixLevel: Math.max(cur.patternMatrixLevel, patch.patternMatrixLevel ?? 0),
+            simonChain: Math.max(cur.simonChain, patch.simonChain ?? 0),
+            digitSpan: Math.max(cur.digitSpan, patch.digitSpan ?? 0),
+            wordSpan: Math.max(cur.wordSpan, patch.wordSpan ?? 0),
+            bestFlashWpm: Math.max(cur.bestFlashWpm, patch.bestFlashWpm ?? 0),
+            battleshipBestScore: Math.max(cur.battleshipBestScore, patch.battleshipBestScore ?? 0),
+            bestMemoryPairsSec: minNullable(cur.bestMemoryPairsSec, patch.bestMemoryPairsSec),
+            schulteBest3: minNullable(cur.schulteBest3, patch.schulteBest3),
+            schulteBest4: minNullable(cur.schulteBest4, patch.schulteBest4),
+            schulteBest5: minNullable(cur.schulteBest5, patch.schulteBest5),
+            schulteBest6: minNullable(cur.schulteBest6, patch.schulteBest6),
+            oddWordBestAvgMs: minNullable(cur.oddWordBestAvgMs, patch.oddWordBestAvgMs),
           };
 
           const newlyUnlocked = evaluateNewAchievements({
             sessions: s.sessions,
+            capacityTests: s.capacityTests ?? [],
             customTexts: s.customTexts,
             bestRecords: next,
             dailyCompletedDate: s.dailyCompletedDate,
@@ -355,6 +428,7 @@ export const useAppStore = create<AppState>()(
 
         const newlyUnlocked = evaluateNewAchievements({
           sessions: state.sessions,
+          capacityTests: state.capacityTests ?? [],
           customTexts: nextCustom,
           bestRecords: state.bestRecords,
           dailyCompletedDate: state.dailyCompletedDate,
@@ -401,6 +475,7 @@ export const useAppStore = create<AppState>()(
           activeDates: [],
           dailyCompletedDate: null,
           sessions: [],
+          capacityTests: [],
           textMastery: {},
           unlockedAchievements: [],
           pendingToastQueue: [],
@@ -409,6 +484,18 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'vania-memory-trainer-v1',
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<AppState>) ?? {};
+        return {
+          ...current,
+          ...p,
+          capacityTests: Array.isArray(p.capacityTests) ? p.capacityTests : [],
+          bestRecords: {
+            ...DEFAULT_RECORDS,
+            ...(p.bestRecords ?? {}),
+          },
+        };
+      },
       partialize: (state) => ({
         ageGroup: state.ageGroup,
         theme: state.theme,
@@ -419,6 +506,7 @@ export const useAppStore = create<AppState>()(
         activeDates: state.activeDates,
         dailyCompletedDate: state.dailyCompletedDate,
         sessions: state.sessions,
+        capacityTests: state.capacityTests,
         textMastery: state.textMastery,
         customTexts: state.customTexts,
         unlockedAchievements: state.unlockedAchievements,

@@ -15,7 +15,8 @@ import {
   Type,
   X,
 } from 'lucide-react';
-import type { AgeGroup, TextCategory, TextExerciseId, TextItem } from '../../types';
+import type { AgeGroup, ExactAgeGroup, TextCategory, TextExerciseId, TextItem } from '../../types';
+import { AGE_GROUP_META } from '../../data/exercises';
 import { useAppStore } from '../../store/useAppStore';
 import { extractAnchorWords, getTextStats } from '../../utils/textAnalysis';
 import { sound } from '../../utils/sound';
@@ -42,7 +43,7 @@ export function LibraryStudioPage({
   onLaunchSmartFlow,
   onLaunchExercise,
 }: LibraryStudioPageProps) {
-  const { addCustomText, deleteCustomText, textMastery } = useAppStore();
+  const { addCustomText, deleteCustomText, textMastery, ageGroup: globalAge, setAgeGroup: setGlobalAge } = useAppStore();
 
   const [showEditor, setShowEditor] = useState(false);
   const [filterCat, setFilterCat] = useState<'all' | TextCategory>('all');
@@ -97,6 +98,7 @@ export function LibraryStudioPage({
   const filtered = allTexts.filter((t) => {
     if (filterCat === 'custom' && !t.isCustom) return false;
     if (filterCat !== 'all' && filterCat !== 'custom' && t.category !== filterCat) return false;
+    if (globalAge !== 'all' && !t.isCustom && t.ageGroup !== globalAge) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       return (
@@ -107,6 +109,121 @@ export function LibraryStudioPage({
     }
     return true;
   });
+
+  const renderTextCard = (item: TextItem) => {
+    const st = getTextStats(item.content);
+    const mast = getMasteryStatus(item.id);
+    return (
+      <div
+        key={item.id}
+        className="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-4"
+      >
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] text-slate-700 dark:text-slate-200">
+              {item.category === 'poem' ? (
+                <Feather className="w-3 h-3 text-rose-500" />
+              ) : item.category === 'retelling' ? (
+                <BookOpen className="w-3 h-3 text-violet-500" />
+              ) : (
+                <Sparkles className="w-3 h-3 text-amber-500" />
+              )}
+              {item.isCustom
+                ? 'Мой текст'
+                : item.category === 'poem'
+                  ? 'Стих'
+                  : item.category === 'retelling'
+                    ? 'Изложение'
+                    : 'Факты'}
+            </span>
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400 font-mono-num">
+                {item.ageGroup} лет · {st.words} сл.
+              </span>
+              {item.isCustom && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.popBack();
+                    deleteCustomText(item.id);
+                  }}
+                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
+                  title="Удалить свой текст"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-display font-extrabold text-lg leading-snug">
+              {item.title}
+            </h3>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {item.author}
+            </p>
+          </div>
+
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3 whitespace-pre-line bg-[var(--surface-subtle)]/65 rounded-xl p-3 italic">
+            {item.content}
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          {/* Mastery bar */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-bold">
+              <span className={mast.cls}>{mast.label}</span>
+              <span className="font-mono-num text-slate-500">{mast.pct}%</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all"
+                style={{ width: `${mast.pct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Quick launch buttons */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onLaunchSmartFlow(item.id)}
+              className="flex-1 h-9 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-display font-bold text-xs flex items-center justify-center gap-1 hover:opacity-90 transition cursor-pointer"
+            >
+              <GraduationCap className="w-3.5 h-3.5" />4 шага
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchExercise('word-order', item.id)}
+              title="Конструктор слов"
+              className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white flex items-center justify-center transition cursor-pointer"
+            >
+              <Puzzle className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchExercise('vanishing-text', item.id)}
+              title="Исчезающие слова"
+              className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white flex items-center justify-center transition cursor-pointer"
+            >
+              <Eraser className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchExercise('first-letters', item.id)}
+              title="Первые буквы"
+              className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 hover:bg-teal-600 hover:text-white flex items-center justify-center transition cursor-pointer"
+            >
+              <Type className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   const getMasteryStatus = (id: string) => {
     const m = textMastery[id];
@@ -318,123 +435,76 @@ export function LibraryStudioPage({
           </div>
         </div>
 
-        {/* Library Grid */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((item) => {
-            const st = getTextStats(item.content);
-            const mast = getMasteryStatus(item.id);
-            return (
-              <div
-                key={item.id}
-                className="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] text-slate-700 dark:text-slate-200">
-                      {item.category === 'poem' ? (
-                        <Feather className="w-3 h-3 text-rose-500" />
-                      ) : item.category === 'retelling' ? (
-                        <BookOpen className="w-3 h-3 text-violet-500" />
-                      ) : (
-                        <Sparkles className="w-3 h-3 text-amber-500" />
-                      )}
-                      {item.isCustom
-                        ? 'Мой текст'
-                        : item.category === 'poem'
-                          ? 'Стих'
-                          : item.category === 'retelling'
-                            ? 'Изложение'
-                            : 'Факты'}
-                    </span>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-slate-400 font-mono-num">
-                        {item.ageGroup} лет · {st.words} сл.
-                      </span>
-                      {item.isCustom && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sound.popBack();
-                            deleteCustomText(item.id);
-                          }}
-                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
-                          title="Удалить свой текст"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="font-display font-extrabold text-lg leading-snug">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      {item.author}
-                    </p>
-                  </div>
-
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3 whitespace-pre-line bg-[var(--surface-subtle)]/65 rounded-xl p-3 italic">
-                    {item.content}
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  {/* Mastery bar */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span className={mast.cls}>{mast.label}</span>
-                      <span className="font-mono-num text-slate-500">{mast.pct}%</span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-[var(--surface-subtle)] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all"
-                        style={{ width: `${mast.pct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Quick launch buttons */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onLaunchSmartFlow(item.id)}
-                      className="flex-1 h-9 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-display font-bold text-xs flex items-center justify-center gap-1 hover:opacity-90 transition cursor-pointer"
-                    >
-                      <GraduationCap className="w-3.5 h-3.5" />4 шага
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onLaunchExercise('word-order', item.id)}
-                      title="Конструктор слов"
-                      className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white flex items-center justify-center transition cursor-pointer"
-                    >
-                      <Puzzle className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onLaunchExercise('vanishing-text', item.id)}
-                      title="Исчезающие слова"
-                      className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white flex items-center justify-center transition cursor-pointer"
-                    >
-                      <Eraser className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onLaunchExercise('first-letters', item.id)}
-                      title="Первые буквы"
-                      className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 hover:bg-teal-600 hover:text-white flex items-center justify-center transition cursor-pointer"
-                    >
-                      <Type className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        {/* Explicit Age Filter Bar */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mr-1">
+            Возраст:
+          </span>
+          {(
+            [
+              ['all', 'Все (по группам)'],
+              ['6-8', '🌱 6–8 лет'],
+              ['9-11', '🧭 9–11 лет'],
+              ['12-15', '🚀 12–15 лет'],
+            ] as Array<[AgeGroup, string]>
+          ).map(([val, lbl]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => {
+                sound.tap();
+                setGlobalAge(val);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-display font-bold border transition cursor-pointer ${
+                globalAge === val
+                  ? 'bg-emerald-600 border-emerald-700 text-white'
+                  : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-slate-600 dark:text-slate-300 hover:border-emerald-400'
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
         </div>
+
+        {/* Library Grid — grouped by age when "all" */}
+        {globalAge === 'all' && !search.trim() && filterCat !== 'custom' ? (
+          <div className="space-y-8">
+            {filtered.some((t) => t.isCustom) && (
+              <section className="space-y-3">
+                <h2 className="font-display font-extrabold text-lg text-emerald-700 dark:text-emerald-300">
+                  ✍️ Мои добавленные тексты
+                </h2>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filtered.filter((t) => t.isCustom).map(renderTextCard)}
+                </div>
+              </section>
+            )}
+            {(['6-8', '9-11', '12-15'] as ExactAgeGroup[]).map((band) => {
+              const items = filtered.filter((t) => !t.isCustom && t.ageGroup === band);
+              if (items.length === 0) return null;
+              const meta = AGE_GROUP_META[band];
+              return (
+                <section key={band} className="space-y-3">
+                  <div className={`rounded-2xl border px-4 py-2.5 flex items-center justify-between ${meta.softBg} ${meta.border}`}>
+                    <h2 className={`font-display font-black text-base sm:text-lg ${meta.color}`}>
+                      {meta.emoji} {meta.label} · <span className="font-bold opacity-80">{meta.grade}</span>
+                    </h2>
+                    <span className="text-xs font-mono-num font-bold text-slate-500">
+                      {items.length} шт.
+                    </span>
+                  </div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {items.map(renderTextCard)}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filtered.map(renderTextCard)}
+          </div>
+        )}
 
         {filtered.length === 0 && (
           <div className="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-12 text-center space-y-3">

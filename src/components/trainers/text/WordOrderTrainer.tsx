@@ -71,6 +71,7 @@ export function WordOrderTrainer({
   }, [text, maxUnits, ageGroup]);
 
   const [withTraps, setWithTraps] = useState(ageGroup === '12-15');
+  const [studyAsColumn, setStudyAsColumn] = useState(true);
   const [unitIdx, setUnitIdx] = useState(0);
   const [phase, setPhase] = useState<'study' | 'build' | 'checked'>('study');
   const [studyLeft, setStudyLeft] = useState(6);
@@ -465,24 +466,54 @@ export function WordOrderTrainer({
                 </span>
               </div>
 
-              <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
-                Прочитай и представь картинку
-              </p>
-
-              {/* Highlighted word tokens */}
-              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 py-2">
-                {targetTokens.map((tok, i) => (
-                  <motion.span
-                    key={i}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.045 }}
-                    className="px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] font-display font-bold text-lg sm:text-2xl text-slate-900 dark:text-white"
-                  >
-                    {tok.raw}
-                  </motion.span>
-                ))}
+              <div className="flex items-center justify-center gap-2">
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                  Запомни порядок слов
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setStudyAsColumn((v) => !v)}
+                  className="px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:border-blue-400 cursor-pointer"
+                >
+                  {studyAsColumn ? 'Вид: Столбиком' : 'Вид: В строку'}
+                </button>
               </div>
+
+              {/* Highlighted word tokens — vertical numbered column OR inline sentence */}
+              {studyAsColumn ? (
+                <div className="max-w-xs mx-auto flex flex-col gap-2 py-1 text-left">
+                  {targetTokens.map((tok, i) => (
+                    <motion.div
+                      key={i}
+                      initial={{ opacity: 0, x: -12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.04 }}
+                      className="flex items-center gap-3 px-4 py-2 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)]"
+                    >
+                      <span className="w-7 h-7 rounded-lg bg-blue-600 text-white font-mono-num font-extrabold text-xs flex items-center justify-center shrink-0">
+                        {i + 1}
+                      </span>
+                      <span className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white">
+                        {tok.raw}
+                      </span>
+                    </motion.div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 py-2">
+                  {targetTokens.map((tok, i) => (
+                    <motion.span
+                      key={i}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.045 }}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] font-display font-bold text-lg sm:text-2xl text-slate-900 dark:text-white"
+                    >
+                      {tok.raw}
+                    </motion.span>
+                  ))}
+                </div>
+              )}
 
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                 <button

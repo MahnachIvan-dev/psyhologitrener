@@ -1,5 +1,7 @@
 export type AgeGroup = '6-8' | '9-11' | '12-15' | 'all';
 
+export type ExactAgeGroup = Exclude<AgeGroup, 'all'>;
+
 export type TextCategory = 'poem' | 'retelling' | 'facts' | 'custom';
 
 export type SkillPillar =
@@ -7,7 +9,7 @@ export type SkillPillar =
   | 'recall'      // Активное припоминание
   | 'meaning'     // Смысл и изложение
   | 'rhythm'      // Стихи и ритм
-  | 'visual';     // Визуальная и рабочая память
+  | 'visual';     // Визуальная, пространственная и скоростная память
 
 export type TextExerciseId =
   | 'word-order'
@@ -21,9 +23,13 @@ export type TextExerciseId =
 
 export type MemoryGameId =
   | 'memory-pairs'
+  | 'battleship-memory'
+  | 'schulte-table'
+  | 'odd-word-out'
   | 'pattern-matrix'
   | 'simon-chain'
-  | 'sequence-span';
+  | 'sequence-span'
+  | 'memory-test';
 
 export type ExerciseId = TextExerciseId | MemoryGameId | 'smart-flow';
 
@@ -39,7 +45,7 @@ export interface TextItem {
   title: string;
   author: string;
   category: TextCategory;
-  ageGroup: Exclude<AgeGroup, 'all'>;
+  ageGroup: ExactAgeGroup;
   difficulty: 1 | 2 | 3;
   content: string;
   description: string;
@@ -69,6 +75,10 @@ export interface ExerciseMeta {
   iconName: string;
   bestFor: string[];
   ageRecommended: string;
+  /** Best starting age group for age-grouped layout */
+  primaryAge: ExactAgeGroup;
+  /** Specific adaptive setting hint per age band */
+  ageConfig: Record<ExactAgeGroup, string>;
   tip: string;
 }
 
@@ -84,8 +94,21 @@ export interface SessionResult {
   stars: 1 | 2 | 3;
   durationSec: number;
   bestStreak: number;
-  scoreDetail?: string; // e.g., "Уровень 7", "14 ходов", "210 сл/мин"
+  scoreDetail?: string;
   timestamp: number;
+}
+
+export interface CapacityTestRecord {
+  id: string;
+  timestamp: number;
+  ageGroup: ExactAgeGroup;
+  visualSpan: number;   // Max grid cells recalled cleanly
+  wordSpan: number;     // Max words recalled out of column list
+  wordTotal: number;    // 8 / 10 / 12 depending on age
+  digitSpan: number;    // Max consecutive digits recalled
+  millerIndex: number;  // Weighted average working-memory units (e.g. 6.2)
+  totalScore: number;   // 0..100 normalized to age norm
+  levelLabel: string;   // e.g. "Выше нормы", "Уверенная норма", "Базовый старт"
 }
 
 export interface TextMastery {

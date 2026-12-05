@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, Delete, Hash, Sparkles, Trophy, Type } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRight,
+  Check,
+  Delete,
+  Hash,
+  ListOrdered,
+  Sparkles,
+  Trophy,
+  Type,
+  Zap,
+} from 'lucide-react';
 import { VIVID_WORDS_BANK } from '../../../data/memoryDecks';
 import { shuffleArray } from '../../../utils/textAnalysis';
 import { sound } from '../../../utils/sound';
@@ -30,10 +41,13 @@ export function SequenceSpanGame({
   const recordSession = useAppStore((s) => s.recordSession);
 
   const [subMode, setSubMode] = useState<'words' | 'digits'>('words');
-  const startSpan = ageGroup === '6-8' ? 3 : 4;
+  /** Vertical numbered column by default so kids visually remember exact top-to-bottom order easily! */
+  const [wordLayout, setWordLayout] = useState<'column' | 'flash'>('column');
+  const startSpan = ageGroup === '6-8' ? 3 : ageGroup === '12-15' ? 5 : 4;
   const [span, setSpan] = useState(startSpan);
   const [hearts, setHearts] = useState(2);
   const [phase, setPhase] = useState<'idle' | 'show' | 'recall' | 'result'>('idle');
+  const [showDurationSec, setShowDurationSec] = useState(6);
 
   // Digits state
   const [targetDigits, setTargetDigits] = useState('');
@@ -58,7 +72,7 @@ export function SequenceSpanGame({
   };
   useEffect(() => () => clearTimer(), []);
 
-  const launchRound = (nextSpan: number, mode = subMode) => {
+  const launchRound = (nextSpan: number, mode = subMode, layout = wordLayout) => {
     clearTimer();
     setPhase('show');
     if (mode === 'digits') {
@@ -69,33 +83,48 @@ export function SequenceSpanGame({
       setTargetDigits(str);
       setTypedDigits('');
       sound.tap();
-      const showMs = Math.min(5500, 1600 + nextSpan * 480);
+      const extraAge = ageGroup === '6-8' ? 900 : 0;
+      const showMs = Math.min(7000, 1800 + nextSpan * 520 + extraAge);
+      setShowDurationSec(showMs / 1000);
       timerRef.current = window.setTimeout(() => setPhase('recall'), showMs);
     } else {
       const shuffled = shuffleArray(VIVID_WORDS_BANK);
       const target = shuffled.slice(0, nextSpan);
-      const decoys = shuffled.slice(nextSpan, nextSpan + Math.min(4, Math.max(2, Math.floor(nextSpan / 2))));
+      const decoys = shuffled.slice(
+        nextSpan,
+        nextSpan + Math.min(4, Math.max(2, Math.floor(nextSpan / 2)))
+      );
       setTargetWords(target);
       setWordPool(shuffleArray([...target, ...decoys]));
       setPickedWords([]);
       setWordFlashIdx(0);
-      sound.padNote(0, 0.18);
+      sound.padNote(0, 0.2);
 
-      const perWordMs = ageGroup === '6-8' ? 1450 : 1200;
-      const stepNext = (cur: number) => {
-        if (cur + 1 < target.length) {
-          timerRef.current = window.setTimeout(() => {
-            setWordFlashIdx(cur + 1);
-            sound.padNote((cur + 1) % 9, 0.18);
-            stepNext(cur + 1);
-          }, perWordMs);
-        } else {
-          timerRef.current = window.setTimeout(() => {
-            setPhase('recall');
-          }, perWordMs);
-        }
-      };
-      stepNext(0);
+      if (layout === 'column') {
+        // Show ALL words simultaneously in a crisp numbered vertical column!
+        const secPerWord = ageGroup === '6-8' ? 1.55 : ageGroup === '9-11' ? 1.25 : 1.05;
+        const totalSec = Math.min(16, Math.max(4.5, 2.2 + nextSpan * secPerWord));
+        setShowDurationSec(totalSec);
+        timerRef.current = window.setTimeout(() => {
+          setPhase('recall');
+        }, Math.round(totalSec * 1000));
+      } else {
+        const perWordMs = ageGroup === '6-8' ? 1450 : 1200;
+        const stepNext = (cur: number) => {
+          if (cur + 1 < target.length) {
+            timerRef.current = window.setTimeout(() => {
+              setWordFlashIdx(cur + 1);
+              sound.padNote((cur + 1) % 9, 0.18);
+              stepNext(cur + 1);
+            }, perWordMs);
+          } else {
+            timerRef.current = window.setTimeout(() => {
+              setPhase('recall');
+            }, perWordMs);
+          }
+        };
+        stepNext(0);
+      }
     }
   };
 
@@ -142,7 +171,7 @@ export function SequenceSpanGame({
 
     recordSession({
       exerciseId: 'sequence-span',
-      exerciseTitle: subMode === 'digits' ? 'Ряд чисел' : 'Цепочка слов',
+      exerciseTitle: subMode === 'digits' ? 'Ряд чисел' : 'Слова столбиком',
       skill: 'recall',
       accuracy,
       xpEarned,
@@ -154,7 +183,7 @@ export function SequenceSpanGame({
 
     setSummary({
       title: `Рекорд сессии: ${detail}!`,
-      subtitle: 'Числа и цепочка слов · Рабочая память',
+      subtitle: 'Слова столбиком и числа · Рабочая память',
       accuracy,
       xpEarned,
       stars,
@@ -236,8 +265,14 @@ export function SequenceSpanGame({
   return (
     <div className="min-h-screen flex flex-col bg-vania-grid pb-16">
       <ExerciseHeader
-        title={embeddedLabel ?? 'Числа и цепочка слов'}
-        subtitle={subMode === 'words' ? 'Восстанови слова в точном порядке' : 'Запомни ряд цифр'}
+        title={embeddedLabel ?? 'Слова столбиком и числа'}
+        subtitle={
+          subMode === 'words'
+            ? wordLayout === 'column'
+              ? 'Запомни список в столбике сверху вниз'
+              : 'Запомни вспыхивающие слова по порядку'
+            : 'Запомни ряд цифр'
+        }
         progress={Math.min(100, (roundsWon / 5) * 100)}
         stepLabel={`Длина: ${span}`}
         hearts={hearts}
@@ -255,51 +290,90 @@ export function SequenceSpanGame({
         onExit={onExit}
       />
 
-      <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-6 sm:py-10 flex flex-col items-center justify-center gap-6">
-        {/* Sub-mode switcher */}
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold">
-          <button
-            type="button"
-            disabled={phase === 'show'}
-            onClick={() => {
-              clearTimer();
-              setSubMode('words');
-              setPhase('idle');
-              setSpan(startSpan);
-              sound.tap();
-            }}
-            className={`px-4 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
-              subMode === 'words'
-                ? 'bg-emerald-600 text-white'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            <Type className="w-3.5 h-3.5" />
-            Цепочка слов
-          </button>
-          <button
-            type="button"
-            disabled={phase === 'show'}
-            onClick={() => {
-              clearTimer();
-              setSubMode('digits');
-              setPhase('idle');
-              setSpan(startSpan);
-              sound.tap();
-            }}
-            className={`px-4 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
-              subMode === 'digits'
-                ? 'bg-emerald-600 text-white'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            <Hash className="w-3.5 h-3.5" />
-            Ряд чисел
-          </button>
+      <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-6 sm:py-9 flex flex-col items-center justify-center gap-5">
+        {/* Sub-mode + layout switchers */}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex items-center gap-1 p-1 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold">
+            <button
+              type="button"
+              disabled={phase === 'show'}
+              onClick={() => {
+                clearTimer();
+                setSubMode('words');
+                setPhase('idle');
+                setSpan(startSpan);
+                sound.tap();
+              }}
+              className={`px-4 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
+                subMode === 'words'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Type className="w-3.5 h-3.5" />
+              Слова
+            </button>
+            <button
+              type="button"
+              disabled={phase === 'show'}
+              onClick={() => {
+                clearTimer();
+                setSubMode('digits');
+                setPhase('idle');
+                setSpan(startSpan);
+                sound.tap();
+              }}
+              className={`px-4 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
+                subMode === 'digits'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Hash className="w-3.5 h-3.5" />
+              Числа
+            </button>
+          </div>
+
+          {subMode === 'words' && (
+            <div className="flex items-center gap-1 p-1 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold">
+              <button
+                type="button"
+                disabled={phase === 'show'}
+                onClick={() => {
+                  sound.tap();
+                  setWordLayout('column');
+                }}
+                className={`px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
+                  wordLayout === 'column'
+                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <ListOrdered className="w-3.5 h-3.5" />
+                В столбик
+              </button>
+              <button
+                type="button"
+                disabled={phase === 'show'}
+                onClick={() => {
+                  sound.tap();
+                  setWordLayout('flash');
+                }}
+                className={`px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
+                  wordLayout === 'flash'
+                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Zap className="w-3.5 h-3.5" />
+                По одному
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Display card */}
-        <div className="w-full rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-6 sm:p-9 shadow-lg text-center space-y-6">
+        <div className="w-full rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-6 sm:p-8 shadow-lg text-center space-y-5">
           <AnimatePresence mode="wait">
             {phase === 'idle' && (
               <motion.div
@@ -309,15 +383,15 @@ export function SequenceSpanGame({
                 exit={{ opacity: 0 }}
                 className="space-y-4 py-4"
               >
-                <div className="text-4xl">{subMode === 'words' ? '🔗' : '🔢'}</div>
+                <div className="text-4xl">{subMode === 'words' ? '📋' : '🔢'}</div>
                 <h2 className="font-display font-extrabold text-2xl">
                   {subMode === 'words'
-                    ? `Запомни ${span} слов подряд`
+                    ? `Запомни ${span} слов в столбике`
                     : `Запомни число из ${span} цифр`}
                 </h2>
                 <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
                   {subMode === 'words'
-                    ? '💡 Совет мнемотехники: связывай слова в смешной мультфильм — например, «лисица держит компас под фонарём»!'
+                    ? '💡 Все слова появятся сразу вертикальным пронумерованным списком! Связывай их сверху вниз в весёлую историю.'
                     : '💡 Совет мнемотехники: разбивай длинное число на удобные блоки по 2–3 цифры!'}
                 </p>
                 <button
@@ -329,7 +403,7 @@ export function SequenceSpanGame({
                   className="btn-tactile btn-tactile-emerald h-13 px-8 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-base inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Sparkles className="w-5 h-5" />
-                  Показать цепочку!
+                  Показать список!
                 </button>
               </motion.div>
             )}
@@ -348,21 +422,97 @@ export function SequenceSpanGame({
                 <div className="font-mono-num font-extrabold text-4xl sm:text-6xl tracking-widest text-slate-900 dark:text-white">
                   {formatChunked(targetDigits)}
                 </div>
-                <div className="w-48 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 mx-auto overflow-hidden">
+                <div className="w-52 h-2 rounded-full bg-slate-200 dark:bg-slate-800 mx-auto overflow-hidden">
                   <motion.div
                     className="h-full bg-emerald-500 rounded-full"
                     initial={{ width: '100%' }}
                     animate={{ width: '0%' }}
-                    transition={{
-                      duration: Math.min(5.5, 1.6 + span * 0.48),
-                      ease: 'linear',
-                    }}
+                    transition={{ duration: showDurationSec, ease: 'linear' }}
                   />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearTimer();
+                    sound.tap();
+                    setPhase('recall');
+                  }}
+                  className="btn-tactile h-10 px-5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs font-display font-bold hover:border-emerald-500 cursor-pointer"
+                >
+                  Запомнил! Ввести сейчас →
+                </button>
               </motion.div>
             )}
 
-            {phase === 'show' && subMode === 'words' && (
+            {/* NEW DEFAULT: VERTICAL NUMBERED COLUMN! */}
+            {phase === 'show' && subMode === 'words' && wordLayout === 'column' && (
+              <motion.div
+                key="show-column"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                className="space-y-4"
+              >
+                <div className="flex items-center justify-between gap-2 max-w-sm mx-auto">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    Запомни порядок сверху вниз
+                  </span>
+                  <span className="text-xs font-mono-num font-bold text-slate-400">
+                    {showDurationSec.toFixed(0)} сек
+                  </span>
+                </div>
+
+                {/* Progress countdown bar */}
+                <div className="max-w-sm mx-auto h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <motion.div
+                    className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full"
+                    initial={{ width: '100%' }}
+                    animate={{ width: '0%' }}
+                    transition={{ duration: showDurationSec, ease: 'linear' }}
+                  />
+                </div>
+
+                {/* Crisp vertical column of numbered word rows */}
+                <div className="max-w-sm mx-auto flex flex-col items-stretch py-1">
+                  {targetWords.map((word, i) => (
+                    <div key={`${word}-${i}`} className="flex flex-col items-center">
+                      <motion.div
+                        initial={{ opacity: 0, x: -16 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: i * 0.055, type: 'spring', stiffness: 380, damping: 28 }}
+                        className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[var(--surface-subtle)] border-2 border-emerald-200/80 dark:border-emerald-500/30 shadow-xs"
+                      >
+                        <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white font-mono-num font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                          {i + 1}
+                        </span>
+                        <span className="font-display font-black text-xl sm:text-2xl text-slate-900 dark:text-white tracking-tight text-left capitalize">
+                          {word}
+                        </span>
+                      </motion.div>
+                      {i < targetWords.length - 1 && (
+                        <ArrowDown className="w-4 h-4 text-emerald-400/70 my-0.5" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearTimer();
+                    sound.tap();
+                    setPhase('recall');
+                  }}
+                  className="btn-tactile btn-tactile-emerald h-11 px-7 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm inline-flex items-center gap-2 cursor-pointer"
+                >
+                  Запомнил! Собрать порядок
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </motion.div>
+            )}
+
+            {/* Optional sequential flash mode */}
+            {phase === 'show' && subMode === 'words' && wordLayout === 'flash' && (
               <motion.div
                 key={`show-word-${wordFlashIdx}`}
                 initial={{ opacity: 0, y: 14, scale: 0.94 }}
@@ -374,14 +524,9 @@ export function SequenceSpanGame({
                 <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono-num text-xs font-extrabold">
                   Слово {wordFlashIdx + 1} из {targetWords.length}
                 </span>
-                <div className="font-display font-extrabold text-4xl sm:text-5xl text-slate-900 dark:text-white">
+                <div className="font-display font-extrabold text-4xl sm:text-5xl text-slate-900 dark:text-white capitalize">
                   {targetWords[wordFlashIdx]}
                 </div>
-                {wordFlashIdx > 0 && (
-                  <p className="text-xs text-slate-400 font-semibold">
-                    Мысленно свяжи его с предыдущим словом!
-                  </p>
-                )}
               </motion.div>
             )}
 
@@ -410,7 +555,6 @@ export function SequenceSpanGame({
                   ))}
                 </div>
 
-                {/* Touch numeric keypad */}
                 <div className="grid grid-cols-3 gap-2 max-w-[260px] mx-auto pt-1">
                   {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
                     <button
@@ -471,55 +615,77 @@ export function SequenceSpanGame({
                 className="space-y-5"
               >
                 <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Выбери {targetWords.length} слов в точном порядке (есть лишние!)
+                  Восстанови столбик 1 → {targetWords.length} (среди слов есть лишние!)
                 </p>
 
-                {/* Selected chain */}
-                <div className="min-h-[56px] p-3 rounded-2xl bg-[var(--surface-subtle)] border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-wrap items-center justify-center gap-2">
-                  {pickedWords.length === 0 && (
-                    <span className="text-xs text-slate-400">
-                      Нажимай слова ниже по порядку 1 → {targetWords.length}
-                    </span>
-                  )}
-                  {pickedWords.map((w, i) => (
-                    <button
-                      key={w}
-                      type="button"
-                      onClick={() => {
-                        sound.popBack();
-                        setPickedWords((p) => p.filter((x) => x !== w));
-                      }}
-                      className="btn-tactile px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <span className="text-[10px] font-mono-num opacity-80">{i + 1}.</span>
-                      {w}
-                    </button>
-                  ))}
-                </div>
+                {/* Vertical numbered answer slots echoing the column memory layout! */}
+                <div className="grid sm:grid-cols-2 gap-4 items-start text-left">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                      Твой столбик ({pickedWords.length}/{targetWords.length}):
+                    </div>
+                    {Array.from({ length: targetWords.length }).map((_, i) => {
+                      const w = pickedWords[i];
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          disabled={!w}
+                          onClick={() => {
+                            if (!w) return;
+                            sound.popBack();
+                            setPickedWords((p) => p.filter((x) => x !== w));
+                          }}
+                          className={`w-full h-11 px-3 rounded-xl border-2 flex items-center gap-2.5 transition ${
+                            w
+                              ? 'bg-emerald-600 border-emerald-700 text-white font-display font-bold cursor-pointer hover:bg-emerald-700'
+                              : 'border-dashed border-slate-300 dark:border-slate-700 bg-[var(--surface-subtle)]/60 text-slate-400 cursor-default'
+                          }`}
+                        >
+                          <span
+                            className={`w-6 h-6 rounded-lg text-xs font-mono-num font-extrabold flex items-center justify-center shrink-0 ${
+                              w ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800'
+                            }`}
+                          >
+                            {i + 1}
+                          </span>
+                          <span className="capitalize text-base">
+                            {w ?? 'выбери слово…'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                {/* Pool */}
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {wordPool.map((w) => {
-                    const chosen = pickedWords.includes(w);
-                    return (
-                      <button
-                        key={w}
-                        type="button"
-                        disabled={chosen || pickedWords.length >= targetWords.length}
-                        onClick={() => {
-                          sound.tap();
-                          setPickedWords((p) => [...p, w]);
-                        }}
-                        className={`btn-tactile px-4 py-2 rounded-xl border font-display font-bold text-sm sm:text-base transition cursor-pointer ${
-                          chosen
-                            ? 'opacity-25 bg-slate-200 dark:bg-slate-800 border-transparent'
-                            : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-emerald-500'
-                        }`}
-                      >
-                        {w}
-                      </button>
-                    );
-                  })}
+                  {/* Choice pool */}
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                      Варианты слов:
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {wordPool.map((w) => {
+                        const chosen = pickedWords.includes(w);
+                        return (
+                          <button
+                            key={w}
+                            type="button"
+                            disabled={chosen || pickedWords.length >= targetWords.length}
+                            onClick={() => {
+                              sound.tap();
+                              setPickedWords((p) => [...p, w]);
+                            }}
+                            className={`btn-tactile px-4 py-2.5 rounded-xl border font-display font-bold text-base capitalize transition cursor-pointer ${
+                              chosen
+                                ? 'opacity-25 bg-slate-200 dark:bg-slate-800 border-transparent'
+                                : 'bg-[var(--surface-subtle)] border-[var(--border-subtle)] hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-500/15'
+                            }`}
+                          >
+                            {w}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
                 <button
@@ -528,7 +694,7 @@ export function SequenceSpanGame({
                   onClick={checkWords}
                   className="btn-tactile btn-tactile-emerald h-12 px-8 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold disabled:opacity-40 cursor-pointer"
                 >
-                  Проверить порядок
+                  Проверить столбик
                 </button>
               </motion.div>
             )}
@@ -538,23 +704,52 @@ export function SequenceSpanGame({
                 key="result"
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="space-y-4 py-3"
+                className="space-y-4 py-2"
               >
                 <div className="text-4xl">{lastWin ? '🎯' : '💡'}</div>
                 <h3
                   className={`font-display font-extrabold text-2xl ${
-                    lastWin ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                    lastWin
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
                   }`}
                 >
                   {lastWin ? `Точно! +1 к длине (${span + 1})` : 'Почти получилось!'}
                 </h3>
-                <div className="rounded-2xl bg-[var(--surface-subtle)] p-4 text-sm space-y-1">
-                  <div className="text-xs font-bold text-slate-400 uppercase">Оригинал:</div>
-                  <div className="font-display font-bold text-lg">
-                    {subMode === 'digits'
-                      ? formatChunked(targetDigits)
-                      : targetWords.join(' → ')}
+                <div className="rounded-2xl bg-[var(--surface-subtle)] p-4 max-w-sm mx-auto space-y-1.5">
+                  <div className="text-xs font-bold text-slate-400 uppercase">
+                    Правильный порядок:
                   </div>
+                  {subMode === 'digits' ? (
+                    <div className="font-mono-num font-extrabold text-2xl">
+                      {formatChunked(targetDigits)}
+                    </div>
+                  ) : (
+                    <div className="space-y-1 text-left">
+                      {targetWords.map((w, i) => {
+                        const match = pickedWords[i] === w;
+                        return (
+                          <div
+                            key={`${w}-${i}`}
+                            className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-sm font-display font-bold ${
+                              match
+                                ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200'
+                                : 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-200'
+                            }`}
+                          >
+                            <span className="capitalize">
+                              {i + 1}. {w}
+                            </span>
+                            {!match && pickedWords[i] && (
+                              <span className="text-xs opacity-75 line-through capitalize">
+                                {pickedWords[i]}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                   <button

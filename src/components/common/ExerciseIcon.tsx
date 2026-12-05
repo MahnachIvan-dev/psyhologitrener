@@ -1,7 +1,11 @@
 import {
+  Anchor,
   AudioWaveform,
   BookOpenCheck,
   Eraser,
+  Eye,
+  FlaskConical,
+  Grid2X2,
   Grid3X3,
   Hash,
   Layers,
@@ -41,10 +45,18 @@ export function ExerciseIcon({ name, className = 'w-5 h-5' }: ExerciseIconProps)
       return <Layers className={className} />;
     case 'Grid3X3':
       return <Grid3X3 className={className} />;
+    case 'Grid2X2':
+      return <Grid2X2 className={className} />;
     case 'AudioWaveform':
       return <AudioWaveform className={className} />;
     case 'Hash':
       return <Hash className={className} />;
+    case 'Anchor':
+      return <Anchor className={className} />;
+    case 'Eye':
+      return <Eye className={className} />;
+    case 'FlaskConical':
+      return <FlaskConical className={className} />;
     default:
       return <Sparkles className={className} />;
   }

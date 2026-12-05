@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCircle2,
   Flame,
+  FlaskConical,
   Gamepad2,
   GraduationCap,
   Lightbulb,
@@ -191,7 +192,7 @@ function HeroInteractiveDemo({ onStartReal }: { onStartReal: () => void }) {
         </LayoutGroup>
 
         <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-semibold text-white/55">
-          <span>12 тренажёров · 16 текстов + свои</span>
+          <span>16 тренажёров и игр · тест памяти</span>
           <span className="text-white/80 font-mono-num">6–15 лет</span>
         </div>
       </div>
@@ -219,8 +220,17 @@ export function HomePage({
   onReplayIntro,
   onPreviewTransitionLoader,
 }: HomePageProps) {
-  const { ageGroup, setAgeGroup, xp, streakDays, dailyCompletedDate, bestRecords, textMastery } =
-    useAppStore();
+  const {
+    ageGroup,
+    setAgeGroup,
+    xp,
+    streakDays,
+    dailyCompletedDate,
+    bestRecords,
+    textMastery,
+    capacityTests,
+  } = useAppStore();
+  const latestTest = capacityTests[0];
   const rank = getRankForXp(xp);
   const heroRef = useRef<HTMLDivElement | null>(null);
 
@@ -250,9 +260,34 @@ export function HomePage({
     .filter((t) => ageGroup === 'all' || t.ageGroup === ageGroup || t.isCustom)
     .slice(0, 6);
 
-  const featuredTextExercises = TEXT_EXERCISES.slice(0, 4);
+  const sortedMemoryGames = [...MEMORY_GAMES].sort((a, b) => {
+    if (ageGroup === 'all') return 0;
+    const am = a.primaryAge === ageGroup ? 0 : 1;
+    const bm = b.primaryAge === ageGroup ? 0 : 1;
+    return am - bm;
+  });
+
+  const featuredTextExercises = [...TEXT_EXERCISES]
+    .sort((a, b) => {
+      if (ageGroup === 'all') return 0;
+      return (a.primaryAge === ageGroup ? 0 : 1) - (b.primaryAge === ageGroup ? 0 : 1);
+    })
+    .slice(0, 4);
 
   const memoryRecordLabel = (id: MemoryGameId) => {
+    if (id === 'battleship-memory' && bestRecords.battleshipBestScore > 0)
+      return `Рекорд: ${bestRecords.battleshipBestScore}`;
+    if (id === 'schulte-table') {
+      const b =
+        bestRecords.schulteBest5 ??
+        bestRecords.schulteBest4 ??
+        bestRecords.schulteBest3;
+      if (b !== null) return `Лучш.: ${b.toFixed(1)}с`;
+    }
+    if (id === 'odd-word-out' && bestRecords.oddWordBestAvgMs !== null)
+      return `Реакц.: ${(bestRecords.oddWordBestAvgMs / 1000).toFixed(2)}с`;
+    if (id === 'memory-test' && latestTest)
+      return `${latestTest.totalScore}/100 · ${latestTest.levelLabel}`;
     if (id === 'pattern-matrix' && bestRecords.patternMatrixLevel > 0)
       return `Рекорд: ${bestRecords.patternMatrixLevel} ур.`;
     if (id === 'simon-chain' && bestRecords.simonChain > 0)
@@ -295,9 +330,9 @@ export function HomePage({
             </h1>
 
             <p className="hero-reveal text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed font-medium">
-              8 умных упражнений для школьников 6–15 лет (порядок слов, исчезающий текст,
-              первые буквы, детектив подмен, план изложения) и 4 анимационные мемори-игры.
-              Вставь любой свой стих — и выучи за 5 минут!
+              8 умных упражнений для школьников 6–15 лет (порядок слов столбиком, исчезающий текст,
+              первые буквы, план изложения), 7 игр — Морской бой, таблицы Шульте PRO, найди лишнее
+              слово, крупные Canvas-карточки — и тест объёма памяти!
             </p>
 
             {/* Primary CTAs */}
@@ -316,11 +351,20 @@ export function HomePage({
 
               <button
                 type="button"
+                onClick={() => onLaunchMemoryGame('memory-test')}
+                className="btn-tactile h-13 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
+              >
+                <FlaskConical className="w-5 h-5" />
+                Тест памяти
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onLaunchSmartFlow(selectedText.id)}
-                className="btn-tactile btn-tactile-dark h-13 px-6 rounded-2xl bg-[#0b0e15] hover:bg-slate-900 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
+                className="btn-tactile btn-tactile-dark h-13 px-5 rounded-2xl bg-[#0b0e15] hover:bg-slate-900 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
               >
                 <GraduationCap className="w-5 h-5" />
-                Умное заучивание
+                Учить текст
               </button>
             </div>
 
@@ -515,7 +559,7 @@ export function HomePage({
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {MEMORY_GAMES.map((game, idx) => {
+            {sortedMemoryGames.map((game, idx) => {
               const st = ACCENT_STYLES[game.accent];
               return (
                 <motion.button
@@ -524,7 +568,7 @@ export function HomePage({
                   initial={{ opacity: 0, y: 14 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
-                  transition={{ delay: idx * 0.05 }}
+                  transition={{ delay: (idx % 4) * 0.05 }}
                   whileHover={{ y: -4 }}
                   onClick={() => onLaunchMemoryGame(game.id as MemoryGameId)}
                   className="group text-left rounded-3xl bg-[#0c1018] text-white border border-white/10 hover:border-white/30 p-5 shadow-md hover:shadow-xl transition-all flex flex-col justify-between gap-4 cursor-pointer relative overflow-hidden"
@@ -539,13 +583,18 @@ export function HomePage({
                       >
                         <ExerciseIcon name={game.iconName} className="w-5 h-5" />
                       </span>
-                      {game.badge && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10 text-white/85">
-                          {game.badge}
+                      <div className="flex flex-col items-end gap-1">
+                        {game.badge && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/12 text-white/90">
+                            {game.badge}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-mono-num text-white/50">
+                          {game.primaryAge} лет
                         </span>
-                      )}
+                      </div>
                     </div>
-                    <h3 className="font-display font-extrabold text-lg mt-4">
+                    <h3 className="font-display font-extrabold text-lg mt-3.5">
                       {game.title}
                     </h3>
                     <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
@@ -553,11 +602,11 @@ export function HomePage({
                     </p>
                   </div>
                   <div className="relative z-10 flex items-center justify-between pt-3 border-t border-white/10 text-xs font-bold">
-                    <span className="text-amber-300 inline-flex items-center gap-1 font-mono-num">
-                      <Trophy className="w-3.5 h-3.5" />
+                    <span className="text-amber-300 inline-flex items-center gap-1 font-mono-num truncate">
+                      <Trophy className="w-3.5 h-3.5 shrink-0" />
                       {memoryRecordLabel(game.id as MemoryGameId)}
                     </span>
-                    <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+                    <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform shrink-0" />
                   </div>
                 </motion.button>
               );

@@ -40,6 +40,10 @@ import { MemoryPairsGame } from './components/trainers/memory/MemoryPairsGame';
 import { PatternMatrixGame } from './components/trainers/memory/PatternMatrixGame';
 import { SimonChainGame } from './components/trainers/memory/SimonChainGame';
 import { SequenceSpanGame } from './components/trainers/memory/SequenceSpanGame';
+import { BattleshipMemoryGame } from './components/trainers/memory/BattleshipMemoryGame';
+import { SchulteTableGame } from './components/trainers/memory/SchulteTableGame';
+import { OddWordOutGame } from './components/trainers/memory/OddWordOutGame';
+import { MemoryCapacityTest } from './components/trainers/memory/MemoryCapacityTest';
 
 import { SmartMemorizeFlow } from './components/trainers/SmartMemorizeFlow';
 import { DailyWorkoutRunner } from './components/trainers/DailyWorkoutRunner';
@@ -327,6 +331,19 @@ export default function App() {
         );
       case 'memory-pairs':
         return <MemoryPairsGame onExit={exitActiveTrainer} />;
+      case 'battleship-memory':
+        return <BattleshipMemoryGame onExit={exitActiveTrainer} />;
+      case 'schulte-table':
+        return <SchulteTableGame onExit={exitActiveTrainer} />;
+      case 'odd-word-out':
+        return <OddWordOutGame onExit={exitActiveTrainer} />;
+      case 'memory-test':
+        return (
+          <MemoryCapacityTest
+            onExit={exitActiveTrainer}
+            onLaunchGame={launchMemoryGame}
+          />
+        );
       case 'pattern-matrix':
         return <PatternMatrixGame onExit={exitActiveTrainer} />;
       case 'simon-chain':
@@ -421,6 +438,7 @@ export default function App() {
                 <ProgressPage
                   allTexts={allTexts}
                   onLaunchSmartFlow={launchSmartFlow}
+                  onLaunchMemoryTest={() => launchMemoryGame('memory-test')}
                 />
               )}
             </motion.div>
