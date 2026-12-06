@@ -41,7 +41,7 @@ const AGE_NORMS: Record<
   ExactAgeGroup,
   { label: string; visual: number; words: number; wordTotal: number; digits: number }
 > = {
-  '6-8': { label: '6–8 лет', visual: 4, words: 5, wordTotal: 8, digits: 4 },
+  '6-8': { label: '6–8 лет', visual: 3, words: 4, wordTotal: 6, digits: 4 },
   '9-11': { label: '9–11 лет', visual: 5, words: 7, wordTotal: 10, digits: 6 },
   '12-15': { label: '12–15 лет', visual: 6, words: 8, wordTotal: 12, digits: 7 },
 };
@@ -67,15 +67,20 @@ export function MemoryCapacityTest({
   const startRef = useRef(Date.now());
   const timerRef = useRef<number | null>(null);
 
-  // Stage 1: Visual grid span (ascending lit tiles)
-  const [visSpan, setVisSpan] = useState(3);
-  const [visLives, setVisLives] = useState(2);
+  // Stage 1: Visual grid span (3×3 gentle start for 6–8, scaling up smoothly to 4×4 → 5×5!)
+  const [visSpan, setVisSpan] = useState(testAge === '6-8' ? 2 : 3);
+  const [visLives, setVisLives] = useState(testAge === '6-8' ? 3 : 2);
   const [visBest, setVisBest] = useState(0);
   const [visPhase, setVisPhase] = useState<'show' | 'recall'>('show');
   const [visTarget, setVisTarget] = useState<number[]>([]);
   const [visPicked, setVisPicked] = useState<number[]>([]);
   const [visWrong, setVisWrong] = useState<number | null>(null);
-  const visGrid = visSpan >= 7 ? 5 : 4;
+  const gridForSpan = (sp: number, age: ExactAgeGroup) => {
+    if (age === '6-8' && sp <= 4) return 3;
+    if (sp >= 7) return 5;
+    return 4;
+  };
+  const visGrid = gridForSpan(visSpan, testAge);
 
   // Stage 2: Verbal Luria word list (in a crisp numbered VERTICAL COLUMN!)
   const [verbPhase, setVerbPhase] = useState<'show' | 'recall'>('show');
@@ -102,7 +107,7 @@ export function MemoryCapacityTest({
   // --- STAGE 1: VISUAL ---
   const startVisualRound = (span: number) => {
     clearTimer();
-    const g = span >= 7 ? 5 : 4;
+    const g = gridForSpan(span, testAge);
     const all = shuffleArray(Array.from({ length: g * g }, (_, i) => i));
     setVisTarget(all.slice(0, span));
     setVisPicked([]);
@@ -110,9 +115,10 @@ export function MemoryCapacityTest({
     setVisSpan(span);
     setVisPhase('show');
     sound.tap();
+    const extraMs = testAge === '6-8' ? 800 : 0;
     timerRef.current = window.setTimeout(() => {
       setVisPhase('recall');
-    }, Math.min(3400, 1200 + span * 260));
+    }, Math.min(4000, 1400 + span * 280 + extraMs));
   };
 
   const handleVisualTap = (idx: number) => {
@@ -160,7 +166,7 @@ export function MemoryCapacityTest({
     setVerbPicked(new Set());
     setVerbPhase('show');
     setStage('verbal');
-    const sec = testAge === '6-8' ? 18 : testAge === '9-11' ? 19 : 20;
+    const sec = testAge === '6-8' ? 22 : testAge === '9-11' ? 19 : 20;
     timerRef.current = window.setTimeout(() => {
       sound.tap();
       setVerbPhase('recall');
@@ -179,9 +185,9 @@ export function MemoryCapacityTest({
     setVerbScore(net);
     sound.match();
     setStage('numeric');
-    setNumLives(2);
+    setNumLives(testAge === '6-8' ? 3 : 2);
     setNumBest(0);
-    startNumericRound(3);
+    startNumericRound(testAge === '6-8' ? 2 : 3);
   };
 
   // --- STAGE 3: NUMERIC ---
@@ -307,13 +313,14 @@ export function MemoryCapacityTest({
 
   const beginFullTest = () => {
     startRef.current = Date.now();
+    const lives = testAge === '6-8' ? 3 : 2;
     setVisBest(0);
-    setVisLives(2);
+    setVisLives(lives);
     setVerbScore(0);
     setNumBest(0);
-    setNumLives(2);
+    setNumLives(lives);
     setStage('visual');
-    startVisualRound(3);
+    startVisualRound(testAge === '6-8' ? 2 : 3);
   };
 
   const chartData = useMemo(

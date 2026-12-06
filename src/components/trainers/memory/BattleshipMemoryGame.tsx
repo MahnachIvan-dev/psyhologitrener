@@ -85,6 +85,7 @@ function canPlaceShip(
 }
 
 function fleetForSize(gridSize: number): number[] {
+  if (gridSize === 3) return [2, 1];
   if (gridSize === 4) return [2, 2, 1];
   if (gridSize === 5) return [3, 2, 2, 1];
   return [3, 2, 2, 1, 1];
@@ -557,8 +558,9 @@ export function BattleshipMemoryGame({
   const updateBestRecord = useAppStore((s) => s.updateBestRecord);
   const recordSession = useAppStore((s) => s.recordSession);
 
-  const defaultGrid: 4 | 5 | 6 = ageGroup === '6-8' ? 4 : ageGroup === '12-15' ? 6 : 5;
-  const [gridSize, setGridSize] = useState<4 | 5 | 6>(defaultGrid);
+  const defaultGrid: 3 | 4 | 5 | 6 =
+    ageGroup === '6-8' ? 3 : ageGroup === '12-15' ? 6 : 4;
+  const [gridSize, setGridSize] = useState<3 | 4 | 5 | 6>(defaultGrid);
   const [mode, setMode] = useState<'quiz' | 'place'>('quiz');
 
   const [round, setRound] = useState(1);
@@ -579,9 +581,9 @@ export function BattleshipMemoryGame({
   const timerRef = useRef<number | null>(null);
 
   const studySec = useMemo(() => {
-    const base = gridSize === 4 ? 6.0 : gridSize === 5 ? 6.5 : 7.0;
-    const ageAdj = ageGroup === '6-8' ? 1.5 : ageGroup === '12-15' ? -0.8 : 0;
-    const roundAdj = Math.min(1.5, (round - 1) * 0.25);
+    const base = gridSize === 3 ? 6.5 : gridSize === 4 ? 6.0 : gridSize === 5 ? 6.5 : 7.0;
+    const ageAdj = ageGroup === '6-8' ? 1.8 : ageGroup === '12-15' ? -0.8 : 0;
+    const roundAdj = Math.min(1.2, (round - 1) * 0.2);
     return Math.max(3.5, base + ageAdj - roundAdj);
   }, [gridSize, ageGroup, round]);
 
@@ -601,9 +603,9 @@ export function BattleshipMemoryGame({
     setRound(nextRound);
     setPhase('study');
 
-    const base = gSize === 4 ? 6.0 : gSize === 5 ? 6.5 : 7.0;
-    const ageAdj = ageGroup === '6-8' ? 1.5 : ageGroup === '12-15' ? -0.8 : 0;
-    const roundAdj = Math.min(1.5, (nextRound - 1) * 0.25);
+    const base = gSize === 3 ? 6.5 : gSize === 4 ? 6.0 : gSize === 5 ? 6.5 : 7.0;
+    const ageAdj = ageGroup === '6-8' ? 1.8 : ageGroup === '12-15' ? -0.8 : 0;
+    const roundAdj = Math.min(1.2, (nextRound - 1) * 0.2);
     const ms = Math.max(3500, (base + ageAdj - roundAdj) * 1000);
     timerRef.current = window.setTimeout(() => {
       sound.tap();
@@ -745,6 +747,17 @@ export function BattleshipMemoryGame({
           startRound(1, gridSize);
         }}
         onHome={onExit}
+        primaryActionLabel={
+          gridSize < 6 ? `Усложнить: поле ${gridSize + 1}×${gridSize + 1}` : undefined
+        }
+        onPrimaryAction={
+          gridSize < 6
+            ? () => {
+                sound.tap();
+                setGridSize((s) => (s < 6 ? ((s + 1) as 3 | 4 | 5 | 6) : s));
+              }
+            : undefined
+        }
       />
     );
   }
@@ -808,7 +821,7 @@ export function BattleshipMemoryGame({
           </div>
 
           <div className="flex items-center gap-1.5">
-            {([4, 5, 6] as const).map((sz) => (
+            {([3, 4, 5, 6] as const).map((sz) => (
               <button
                 key={sz}
                 type="button"
@@ -816,10 +829,11 @@ export function BattleshipMemoryGame({
                   sound.tap();
                   setGridSize(sz);
                 }}
+                title={sz === 3 ? 'Старт 6–8 лет (2 кораблика)' : undefined}
                 className={`px-3 py-1.5 rounded-xl text-xs font-mono-num font-bold border transition cursor-pointer ${
                   gridSize === sz
                     ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-slate-900 dark:border-white'
-                    : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-slate-500'
+                    : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-slate-500 hover:border-sky-400'
                 }`}
               >
                 {sz}×{sz}

@@ -274,12 +274,16 @@ export function ModalityMemoryTest({ onExit, onOpenHubReport }: ModalityMemoryTe
         return;
       }
       setAudCurIdx(idx);
+      const rate =
+        child.ageGroup === '6-8' ? 0.78 : child.ageGroup === '9-11' ? 0.86 : 0.92;
+      const gapMs =
+        child.ageGroup === '6-8' ? 2250 : child.ageGroup === '9-11' ? 1900 : 1650;
       if (!showTextFallback && isSpeechSupported()) {
-        speakText(words[idx], { rate: 0.9 });
+        speakText(words[idx], { rate });
       } else {
         sound.padNote(idx % 9, 0.16);
       }
-      timerRef.current = window.setTimeout(() => step(idx + 1), 1650);
+      timerRef.current = window.setTimeout(() => step(idx + 1), gapMs);
     };
     step(0);
   };
@@ -302,7 +306,7 @@ export function ModalityMemoryTest({ onExit, onOpenHubReport }: ModalityMemoryTe
   // --- SUBTEST 2: VISUAL SYMBOLIC ---
   const initVisual = () => {
     clearTimers();
-    const count = child.ageGroup === '6-8' ? 5 : child.ageGroup === '9-11' ? 6 : 8;
+    const count = child.ageGroup === '6-8' ? 4 : child.ageGroup === '9-11' ? 6 : 8;
     const allIds = shuffleArray(Array.from({ length: 16 }, (_, i) => i));
     const targets = allIds.slice(0, count);
     const decoys = allIds.slice(count, Math.min(16, count * 2));
@@ -311,7 +315,7 @@ export function ModalityMemoryTest({ onExit, onOpenHubReport }: ModalityMemoryTe
     setVisPicked(new Set());
     setVisPhase('show');
     setStage('visual');
-    const sec = child.ageGroup === '6-8' ? 11 : 13;
+    const sec = child.ageGroup === '6-8' ? 14 : 13;
     timerRef.current = window.setTimeout(() => {
       sound.tap();
       setVisPhase('recall');
@@ -336,15 +340,16 @@ export function ModalityMemoryTest({ onExit, onOpenHubReport }: ModalityMemoryTe
   // --- SUBTEST 3: FIGURATIVE / EIDETIC PICTURES ---
   const initFigurative = () => {
     clearTimers();
-    const count = child.ageGroup === '6-8' ? 5 : child.ageGroup === '9-11' ? 6 : 7;
+    const count = child.ageGroup === '6-8' ? 4 : child.ageGroup === '9-11' ? 6 : 7;
+    const poolSize = child.ageGroup === '6-8' ? 8 : ALL_ART_IDS.length;
     const shuffled = shuffleArray(ALL_ART_IDS.map((x) => x.id));
     const targets = shuffled.slice(0, count);
     setFigTargets(targets);
-    setFigPool(shuffleArray(ALL_ART_IDS.map((x) => x.id)));
+    setFigPool(shuffleArray(shuffled.slice(0, poolSize)));
     setFigPicked([]);
     setFigPhase('show');
     setStage('figurative');
-    const sec = child.ageGroup === '6-8' ? 11 : 12;
+    const sec = child.ageGroup === '6-8' ? 14 : 12;
     timerRef.current = window.setTimeout(() => {
       sound.tap();
       setFigPhase('recall');
@@ -373,7 +378,7 @@ export function ModalityMemoryTest({ onExit, onOpenHubReport }: ModalityMemoryTe
   // --- SUBTEST 4: COMBINED DUAL-CODING (IMAGE + SPOKEN WORD) ---
   const initCombined = () => {
     clearTimers();
-    const count = child.ageGroup === '6-8' ? 5 : 6;
+    const count = child.ageGroup === '6-8' ? 4 : 6;
     const picked = shuffleArray(DUAL_CODING_PAIRS).slice(0, count);
     setCombPairs(picked);
     setCombShowIdx(0);
@@ -393,12 +398,14 @@ export function ModalityMemoryTest({ onExit, onOpenHubReport }: ModalityMemoryTe
       }
       setCombShowIdx(idx);
       const item = picked[idx];
+      const rate = child.ageGroup === '6-8' ? 0.8 : 0.9;
+      const gapMs = child.ageGroup === '6-8' ? 3200 : 2600;
       if (!audFallbackVisual && isSpeechSupported()) {
-        speakText(`${item.artName} — ${item.spokenWord}`, { rate: 0.92 });
+        speakText(`${item.artName} — ${item.spokenWord}`, { rate });
       } else {
         sound.padNote(idx % 9, 0.16);
       }
-      timerRef.current = window.setTimeout(() => step(idx + 1), 2600);
+      timerRef.current = window.setTimeout(() => step(idx + 1), gapMs);
     };
     step(0);
   };

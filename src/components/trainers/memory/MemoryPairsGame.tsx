@@ -27,9 +27,24 @@ interface CardItem {
   isEmoji: boolean;
 }
 
+type PairPreset = 3 | 4 | 6 | 8 | 12;
+
+const PAIR_PRESETS: Array<{
+  pairs: PairPreset;
+  gridLabel: string;
+  ageHint: string;
+  next?: PairPreset;
+}> = [
+  { pairs: 3, gridLabel: '3×2', ageHint: 'старт 6–8', next: 4 },
+  { pairs: 4, gridLabel: '3×3', ageHint: '6–8 лет', next: 6 },
+  { pairs: 6, gridLabel: '4×3', ageHint: '9–11 лет', next: 8 },
+  { pairs: 8, gridLabel: '4×4', ageHint: '9–15 лет', next: 12 },
+  { pairs: 12, gridLabel: '6×4', ageHint: 'профи' },
+];
+
 interface MemoryPairsGameProps {
   onExit: () => void;
-  defaultPairs?: 6 | 8 | 12;
+  defaultPairs?: PairPreset;
   onEmbeddedFinish?: (res: EmbeddedResult) => void;
   embeddedLabel?: string;
 }
@@ -57,8 +72,8 @@ export function MemoryPairsGame({
   const bestSec = useAppStore((s) => s.bestRecords.bestMemoryPairsSec);
 
   const [deckId, setDeckId] = useState<MemoryDeckId>('canvas');
-  const [pairCount, setPairCount] = useState<6 | 8 | 12>(
-    defaultPairs ?? (ageGroup === '6-8' ? 6 : ageGroup === '12-15' ? 8 : 6)
+  const [pairCount, setPairCount] = useState<PairPreset>(
+    defaultPairs ?? (ageGroup === '6-8' ? 4 : ageGroup === '12-15' ? 8 : 6)
   );
   const [largeCards, setLargeCards] = useState(true);
   const [cards, setCards] = useState<CardItem[]>([]);
@@ -115,7 +130,18 @@ export function MemoryPairsGame({
     setSummary(null);
     setPreviewing(true);
 
-    const peekMs = pCount === 12 ? 3200 : ageGroup === '6-8' ? 2800 : 2300;
+    const peekMs =
+      ageGroup === '6-8'
+        ? pCount <= 4
+          ? 4200
+          : pCount === 6
+            ? 3800
+            : 4000
+        : pCount === 12
+          ? 3400
+          : pCount <= 4
+            ? 3000
+            : 2500;
     previewTimerRef.current = window.setTimeout(() => {
       setPreviewing(false);
     }, peekMs);
@@ -228,7 +254,7 @@ export function MemoryPairsGame({
           sound.popBack();
           setFlipped([]);
           setLockBoard(false);
-        }, 780);
+        }, ageGroup === '6-8' ? 1080 : 780);
       }
     }
   };
@@ -236,10 +262,19 @@ export function MemoryPairsGame({
   const triggerBriefPeek = () => {
     if (previewing || lockBoard) return;
     sound.hint();
-    setMoves((m) => m + 2);
+    setMoves((m) => m + (ageGroup === '6-8' ? 1 : 2));
     setPreviewing(true);
-    previewTimerRef.current = window.setTimeout(() => setPreviewing(false), 1200);
+    previewTimerRef.current = window.setTimeout(
+      () => setPreviewing(false),
+      ageGroup === '6-8' ? 1800 : 1200
+    );
   };
+
+  const currentPreset =
+    PAIR_PRESETS.find((p) => p.pairs === pairCount) ?? PAIR_PRESETS[1];
+  const nextPreset = currentPreset.next
+    ? PAIR_PRESETS.find((p) => p.pairs === currentPreset.next)
+    : undefined;
 
   if (summary) {
     return (
@@ -247,25 +282,44 @@ export function MemoryPairsGame({
         summary={summary}
         onRetry={() => startNewGame(deckId, pairCount)}
         onHome={onExit}
+        primaryActionLabel={
+          nextPreset
+            ? `Усложнить: поле ${nextPreset.gridLabel} (${nextPreset.pairs} пар)`
+            : undefined
+        }
+        onPrimaryAction={
+          nextPreset
+            ? () => {
+                sound.tap();
+                setPairCount(nextPreset.pairs);
+              }
+            : undefined
+        }
       />
     );
   }
 
-  // Extra-spacious responsive grids so illustrations are genuinely BIG and easy to view!
+  // Gentle 3×2 & true 3×3 (with bonus center star tile) for 6–8, scaling smoothly up to 6×4!
+  const isThreeByThree = pairCount === 4;
   const gridCols =
-    pairCount === 12
-      ? largeCards
-        ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'
-        : 'grid-cols-4 sm:grid-cols-6'
-      : largeCards
-        ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'
-        : 'grid-cols-3 sm:grid-cols-4';
+    pairCount === 3 || isThreeByThree
+      ? 'grid-cols-3'
+      : pairCount === 12
+        ? largeCards
+          ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'
+          : 'grid-cols-4 sm:grid-cols-6'
+        : largeCards
+          ? 'grid-cols-3 md:grid-cols-4'
+          : 'grid-cols-3 sm:grid-cols-4';
 
-  const containerMax = largeCards
-    ? pairCount === 12
-      ? 'max-w-6xl'
-      : 'max-w-5xl'
-    : 'max-w-4xl';
+  const containerMax =
+    pairCount <= 4
+      ? 'max-w-2xl'
+      : largeCards
+        ? pairCount === 12
+          ? 'max-w-6xl'
+          : 'max-w-5xl'
+        : 'max-w-4xl';
 
   return (
     <div className="min-h-screen flex flex-col bg-vania-grid pb-16">
@@ -338,21 +392,22 @@ export function MemoryPairsGame({
               <span className="hidden sm:inline">{largeCards ? 'Крупно' : 'Компакт'}</span>
             </button>
 
-            {([6, 8, 12] as const).map((cnt) => (
+            {PAIR_PRESETS.map((preset) => (
               <button
-                key={cnt}
+                key={preset.pairs}
                 type="button"
                 onClick={() => {
                   sound.tap();
-                  setPairCount(cnt);
+                  setPairCount(preset.pairs);
                 }}
+                title={`${preset.pairs} пар (${preset.ageHint})`}
                 className={`px-2.5 py-1.5 rounded-xl text-xs font-mono-num font-bold border transition cursor-pointer ${
-                  pairCount === cnt
+                  pairCount === preset.pairs
                     ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
-                    : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-slate-500 dark:text-slate-400'
+                    : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-slate-500 dark:text-slate-400 hover:border-rose-400'
                 }`}
               >
-                {cnt}п
+                {preset.gridLabel}
               </button>
             ))}
             <button
@@ -380,12 +435,12 @@ export function MemoryPairsGame({
           </div>
         )}
 
-        {/* Large 3D Flip Board */}
+        {/* Large 3D Flip Board (with cute center star tile on true 3×3 board) */}
         <div className={`grid ${gridCols} gap-3 sm:gap-4`}>
           {cards.map((card, i) => {
             const isMatched = matched.has(card.pairId);
             const isOpen = previewing || isMatched || flipped.includes(card.uid);
-            return (
+            const cardBtn = (
               <motion.button
                 key={card.uid}
                 type="button"
@@ -484,6 +539,28 @@ export function MemoryPairsGame({
                 </div>
               </motion.button>
             );
+
+            if (isThreeByThree && i === 4) {
+              return (
+                <div key="center-wrap" className="contents">
+                  <div
+                    aria-hidden="true"
+                    className="relative w-full aspect-square rounded-3xl border-2 border-dashed border-amber-300 dark:border-amber-500/40 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-500/10 dark:to-orange-500/10 flex flex-col items-center justify-center text-center p-2 select-none"
+                  >
+                    <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-amber-500 mb-1" />
+                    <span className="font-display font-extrabold text-[11px] sm:text-xs text-amber-700 dark:text-amber-300 leading-tight">
+                      3×3 · {matched.size}/4
+                    </span>
+                    <span className="text-[10px] text-amber-600/80 dark:text-amber-300/70">
+                      старт
+                    </span>
+                  </div>
+                  {cardBtn}
+                </div>
+              );
+            }
+
+            return cardBtn;
           })}
         </div>
       </main>
