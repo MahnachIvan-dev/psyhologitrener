@@ -17,6 +17,8 @@ import {
 import type { EmbeddedResult } from '../text/WordOrderTrainer';
 import { MemoryCanvasArt } from './MemoryCanvasArt';
 
+const BONUS_PAIR_ID = '__bonus_star__';
+
 interface CardItem {
   uid: string;
   pairId: string;
@@ -25,6 +27,7 @@ interface CardItem {
   sub?: string;
   color: string;
   isEmoji: boolean;
+  isBonus?: boolean;
 }
 
 type PairPreset = 3 | 4 | 6 | 8 | 12;
@@ -119,6 +122,19 @@ export function MemoryPairsGame({
       });
     });
 
+    if (pCount === 4) {
+      // 9th real flippable 3D card to make a complete 3×3 board (4 pairs + 1 golden bonus card)
+      built.push({
+        uid: 'bonus_star_card',
+        pairId: BONUS_PAIR_ID,
+        text: 'Звезда',
+        sub: 'Бонус +15 XP',
+        color: 'from-amber-400 via-yellow-500 to-orange-500',
+        isEmoji: false,
+        isBonus: true,
+      });
+    }
+
     setCards(shuffleArray(built));
     setFlipped([]);
     setMatched(new Set());
@@ -165,6 +181,15 @@ export function MemoryPairsGame({
     if (previewing || lockBoard) return;
     if (flipped.includes(card.uid) || matched.has(card.pairId)) return;
 
+    // 9th golden bonus card on the 3×3 board: opens immediately without wasting a move or resetting an open card!
+    if (card.isBonus) {
+      sound.badge();
+      const nextMatched = new Set(matched);
+      nextMatched.add(BONUS_PAIR_ID);
+      setMatched(nextMatched);
+      return;
+    }
+
     sound.flip();
     const nextFlipped = [...flipped, card.uid];
     setFlipped(nextFlipped);
@@ -183,11 +208,19 @@ export function MemoryPairsGame({
         setBestStreak(nextBest);
         const nextMatched = new Set(matched);
         nextMatched.add(first.pairId);
+        const foundBonusAlready = nextMatched.has(BONUS_PAIR_ID);
+        const regularFound = nextMatched.size - (foundBonusAlready ? 1 : 0);
+
+        // If all regular pairs are matched on 3×3, auto-reveal the 9th bonus card with celebration!
+        if (regularFound === pairCount && pairCount === 4 && !foundBonusAlready) {
+          nextMatched.add(BONUS_PAIR_ID);
+        }
+
         setMatched(nextMatched);
         setFlipped([]);
         sound.match();
 
-        if (nextMatched.size === pairCount) {
+        if (regularFound === pairCount) {
           window.setTimeout(() => {
             const ideal = pairCount;
             const accuracy = Math.max(
@@ -200,8 +233,9 @@ export function MemoryPairsGame({
                 : nextMoves <= Math.round(pairCount * 2.05)
                   ? 2
                   : 1;
+            const bonusXp = pairCount === 4 ? 15 : 0;
             const xpEarned = Math.round(
-              35 + pairCount * 6 + nextBest * 8 + (stars === 3 ? 25 : 0)
+              35 + pairCount * 6 + nextBest * 8 + (stars === 3 ? 25 : 0) + bonusXp
             );
             const durationSec = Math.max(3, elapsedSec);
             const detail = `${nextMoves} ходов`;
@@ -299,8 +333,9 @@ export function MemoryPairsGame({
     );
   }
 
-  // Gentle 3×2 & true 3×3 (with bonus center star tile) for 6–8, scaling smoothly up to 6×4!
+  // Full 3×2 (6 cards) & full 3×3 (9 real cards: 4 pairs + 1 golden bonus card) for 6–8, up to 6×4!
   const isThreeByThree = pairCount === 4;
+  const regularMatchedCount = matched.size - (matched.has(BONUS_PAIR_ID) ? 1 : 0);
   const gridCols =
     pairCount === 3 || isThreeByThree
       ? 'grid-cols-3'
@@ -325,9 +360,13 @@ export function MemoryPairsGame({
     <div className="min-h-screen flex flex-col bg-vania-grid pb-16">
       <ExerciseHeader
         title={embeddedLabel ?? 'Мемори-пары 3D'}
-        subtitle={`${currentDeck.title} · крупные карточки`}
-        progress={(matched.size / pairCount) * 100}
-        stepLabel={`${matched.size} / ${pairCount} пар`}
+        subtitle={
+          isThreeByThree
+            ? `${currentDeck.title} · 3×3 (4 пары + 1 бонус-карта ★)`
+            : `${currentDeck.title} · крупные карточки`
+        }
+        progress={(regularMatchedCount / pairCount) * 100}
+        stepLabel={`${regularMatchedCount} / ${pairCount} пар`}
         streak={streak}
         accentColor="bg-rose-600"
         onHint={triggerBriefPeek}
@@ -431,16 +470,16 @@ export function MemoryPairsGame({
           <div className="flex sm:hidden items-center justify-between text-xs font-bold text-slate-500 px-1">
             <span>Время: {elapsedSec}с</span>
             <span>Ходов: {moves}</span>
-            <span>Найдено: {matched.size}/{pairCount}</span>
+            <span>Найдено: {regularMatchedCount}/{pairCount}</span>
           </div>
         )}
 
-        {/* Large 3D Flip Board (with cute center star tile on true 3×3 board) */}
+        {/* Large 3D Flip Board — all cells are real interactive 3D cards (including 9/9 on 3×3!) */}
         <div className={`grid ${gridCols} gap-3 sm:gap-4`}>
           {cards.map((card, i) => {
             const isMatched = matched.has(card.pairId);
             const isOpen = previewing || isMatched || flipped.includes(card.uid);
-            const cardBtn = (
+            return (
               <motion.button
                 key={card.uid}
                 type="button"
@@ -465,16 +504,40 @@ export function MemoryPairsGame({
                   {/* Front Face — EXTRA BIG crisp illustrations / typography */}
                   <div
                     className={`backface-hidden rotate-y-180 absolute inset-0 rounded-3xl border-2 p-2.5 sm:p-3 flex flex-col items-center justify-center text-center shadow-md overflow-hidden ${
-                      isMatched
-                        ? `bg-gradient-to-br ${card.color} text-white border-white/50 ring-3 ring-emerald-400/60`
-                        : 'bg-[var(--surface-card)] border-rose-300 dark:border-rose-500/50 text-slate-900 dark:text-white'
+                      card.isBonus
+                        ? 'bg-gradient-to-br from-amber-400 via-yellow-500 to-orange-500 text-white border-amber-200 ring-3 ring-amber-300/70'
+                        : isMatched
+                          ? `bg-gradient-to-br ${card.color} text-white border-white/50 ring-3 ring-emerald-400/60`
+                          : 'bg-[var(--surface-card)] border-rose-300 dark:border-rose-500/50 text-slate-900 dark:text-white'
                     }`}
                   >
                     {isMatched && (
                       <Sparkles className="w-4 h-4 absolute top-2 right-2 text-white/90 z-10" />
                     )}
 
-                    {card.artId ? (
+                    {card.isBonus ? (
+                      <div className="flex flex-col items-center justify-center gap-1.5 select-none">
+                        <svg
+                          viewBox="0 0 64 64"
+                          className="w-14 h-14 sm:w-20 sm:h-20 drop-shadow-md"
+                          aria-hidden="true"
+                        >
+                          <polygon
+                            points="32,6 39.8,22.4 58,24.8 44.6,37.4 48,55.5 32,46.6 16,55.5 19.4,37.4 6,24.8 24.2,22.4"
+                            fill="#ffffff"
+                            stroke="#fef08a"
+                            strokeWidth="2.5"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                        <span className="text-xs sm:text-sm font-display font-black leading-none tracking-tight text-white drop-shadow-xs">
+                          Бонус ★
+                        </span>
+                        <span className="text-[10px] font-bold text-white/90 bg-black/15 px-2 py-0.5 rounded-full">
+                          +15 XP
+                        </span>
+                      </div>
+                    ) : card.artId ? (
                       <div className="w-full h-full flex flex-col items-center justify-center gap-1">
                         <div className="flex-1 w-full min-h-0 flex items-center justify-center p-0.5">
                           <MemoryCanvasArt
@@ -539,28 +602,6 @@ export function MemoryPairsGame({
                 </div>
               </motion.button>
             );
-
-            if (isThreeByThree && i === 4) {
-              return (
-                <div key="center-wrap" className="contents">
-                  <div
-                    aria-hidden="true"
-                    className="relative w-full aspect-square rounded-3xl border-2 border-dashed border-amber-300 dark:border-amber-500/40 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-500/10 dark:to-orange-500/10 flex flex-col items-center justify-center text-center p-2 select-none"
-                  >
-                    <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-amber-500 mb-1" />
-                    <span className="font-display font-extrabold text-[11px] sm:text-xs text-amber-700 dark:text-amber-300 leading-tight">
-                      3×3 · {matched.size}/4
-                    </span>
-                    <span className="text-[10px] text-amber-600/80 dark:text-amber-300/70">
-                      старт
-                    </span>
-                  </div>
-                  {cardBtn}
-                </div>
-              );
-            }
-
-            return cardBtn;
           })}
         </div>
       </main>
