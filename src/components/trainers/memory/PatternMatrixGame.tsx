@@ -18,11 +18,22 @@ interface LevelConfig {
 }
 
 function getLevelConfig(level: number, age: string): LevelConfig {
-  const slowBonus = age === '6-8' ? 450 : age === '9-11' ? 200 : 0;
-  if (level <= 2) return { grid: 3, tiles: level + 2, showMs: 1450 + slowBonus };
-  if (level <= 5) return { grid: 4, tiles: level + 2, showMs: 1650 + slowBonus };
-  if (level <= 8) return { grid: 5, tiles: level + 2, showMs: 1900 + slowBonus };
-  return { grid: 6, tiles: Math.min(16, level + 3), showMs: 2150 + slowBonus };
+  if (age === '6-8') {
+    // Gentle step-by-step progression after kindergarten: stay on 3×3 for levels 1..4!
+    if (level === 1) return { grid: 3, tiles: 2, showMs: 2600 };
+    if (level === 2) return { grid: 3, tiles: 2, showMs: 2400 };
+    if (level === 3) return { grid: 3, tiles: 3, showMs: 2600 };
+    if (level === 4) return { grid: 3, tiles: 4, showMs: 2700 };
+    if (level <= 6) return { grid: 4, tiles: level - 1, showMs: 2700 };
+    if (level <= 8) return { grid: 4, tiles: Math.min(6, level - 1), showMs: 2800 };
+    return { grid: 5, tiles: Math.min(9, level - 2), showMs: 3000 };
+  }
+  const slowBonus = age === '9-11' ? 300 : 0;
+  if (level <= 2) return { grid: 3, tiles: level + 1, showMs: 1600 + slowBonus };
+  if (level === 3) return { grid: 3, tiles: 4, showMs: 1700 + slowBonus };
+  if (level <= 6) return { grid: 4, tiles: level + 1, showMs: 1850 + slowBonus };
+  if (level <= 9) return { grid: 5, tiles: level + 1, showMs: 2100 + slowBonus };
+  return { grid: 6, tiles: Math.min(16, level + 2), showMs: 2300 + slowBonus };
 }
 
 /** Rotates cell index (r, c) clockwise 90° inside an N×N grid */
@@ -54,7 +65,7 @@ export function PatternMatrixGame({
 
   const [rotateTwist, setRotateTwist] = useState(false);
   const [level, setLevel] = useState(1);
-  const [hearts, setHearts] = useState(3);
+  const [hearts, setHearts] = useState(ageGroup === '6-8' ? 4 : 3);
   const [phase, setPhase] = useState<'idle' | 'show' | 'rotating' | 'input' | 'roundWin' | 'roundFail'>('idle');
   const [pattern, setPattern] = useState<Set<number>>(new Set());
   const [expected, setExpected] = useState<Set<number>>(new Set());

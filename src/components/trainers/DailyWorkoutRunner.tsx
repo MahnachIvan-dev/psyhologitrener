@@ -114,7 +114,6 @@ export function DailyWorkoutRunner({
 
   return (
     <MemoryPairsGame
-      defaultPairs={6}
       embeddedLabel="Тренировка дня 3/3 · Мемори-пары 3D"
       onExit={onExit}
       onEmbeddedFinish={(r) => handleStepDone('memory-pairs', 'Мемори-пары 3D', 'visual', r)}

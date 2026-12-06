@@ -6,15 +6,18 @@ import {
   Check,
   Delete,
   Hash,
+  Headphones,
   ListOrdered,
   Sparkles,
   Trophy,
   Type,
+  Volume2,
   Zap,
 } from 'lucide-react';
 import { VIVID_WORDS_BANK } from '../../../data/memoryDecks';
 import { shuffleArray } from '../../../utils/textAnalysis';
 import { sound } from '../../../utils/sound';
+import { isSpeechSupported, speakText, stopSpeaking } from '../../../utils/speech';
 import { useAppStore } from '../../../store/useAppStore';
 import { ExerciseHeader } from '../../common/ExerciseHeader';
 import {
@@ -41,11 +44,13 @@ export function SequenceSpanGame({
   const recordSession = useAppStore((s) => s.recordSession);
 
   const [subMode, setSubMode] = useState<'words' | 'digits'>('words');
-  /** Vertical numbered column by default so kids visually remember exact top-to-bottom order easily! */
-  const [wordLayout, setWordLayout] = useState<'column' | 'flash'>('column');
-  const startSpan = ageGroup === '6-8' ? 3 : ageGroup === '12-15' ? 5 : 4;
+  /** Vertical numbered column, gentle auditory mode (на слух), or one-by-one flash! */
+  const [wordLayout, setWordLayout] = useState<'column' | 'audio' | 'flash'>('column');
+  const [audioDigits, setAudioDigits] = useState(false);
+  const [replayingAudio, setReplayingAudio] = useState(false);
+  const startSpan = ageGroup === '6-8' ? 2 : ageGroup === '12-15' ? 5 : 4;
   const [span, setSpan] = useState(startSpan);
-  const [hearts, setHearts] = useState(2);
+  const [hearts, setHearts] = useState(ageGroup === '6-8' ? 3 : 2);
   const [phase, setPhase] = useState<'idle' | 'show' | 'recall' | 'result'>('idle');
   const [showDurationSec, setShowDurationSec] = useState(6);
 
@@ -69,8 +74,30 @@ export function SequenceSpanGame({
 
   const clearTimer = () => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
+    stopSpeaking();
+    setReplayingAudio(false);
   };
   useEffect(() => () => clearTimer(), []);
+
+  const speakWordList = (list: string[], onStep?: (idx: number) => void, onDone?: () => void) => {
+    clearTimer();
+    const rate = ageGroup === '6-8' ? 0.78 : ageGroup === '9-11' ? 0.86 : 0.94;
+    const gapMs = ageGroup === '6-8' ? 2150 : ageGroup === '9-11' ? 1850 : 1550;
+    const step = (idx: number) => {
+      if (idx >= list.length) {
+        onDone?.();
+        return;
+      }
+      onStep?.(idx);
+      if (isSpeechSupported()) {
+        speakText(list[idx], { rate });
+      } else {
+        sound.padNote(idx % 9, 0.22);
+      }
+      timerRef.current = window.setTimeout(() => step(idx + 1), gapMs);
+    };
+    step(0);
+  };
 
   const launchRound = (nextSpan: number, mode = subMode, layout = wordLayout) => {
     clearTimer();
@@ -83,33 +110,51 @@ export function SequenceSpanGame({
       setTargetDigits(str);
       setTypedDigits('');
       sound.tap();
-      const extraAge = ageGroup === '6-8' ? 900 : 0;
-      const showMs = Math.min(7000, 1800 + nextSpan * 520 + extraAge);
-      setShowDurationSec(showMs / 1000);
-      timerRef.current = window.setTimeout(() => setPhase('recall'), showMs);
+      if (audioDigits) {
+        speakWordList(str.split(''), undefined, () => setPhase('recall'));
+        const gapSec = ageGroup === '6-8' ? 2.15 : ageGroup === '9-11' ? 1.85 : 1.55;
+        setShowDurationSec(Math.max(2.5, nextSpan * gapSec));
+      } else {
+        const extraAge = ageGroup === '6-8' ? 1200 : 0;
+        const showMs = Math.min(7500, 2000 + nextSpan * 560 + extraAge);
+        setShowDurationSec(showMs / 1000);
+        timerRef.current = window.setTimeout(() => setPhase('recall'), showMs);
+      }
     } else {
       const shuffled = shuffleArray(VIVID_WORDS_BANK);
       const target = shuffled.slice(0, nextSpan);
-      const decoys = shuffled.slice(
-        nextSpan,
-        nextSpan + Math.min(4, Math.max(2, Math.floor(nextSpan / 2)))
-      );
+      const decoyCount =
+        ageGroup === '6-8'
+          ? Math.min(2, Math.max(1, Math.floor(nextSpan / 2)))
+          : Math.min(4, Math.max(2, Math.floor(nextSpan / 2)));
+      const decoys = shuffled.slice(nextSpan, nextSpan + decoyCount);
       setTargetWords(target);
       setWordPool(shuffleArray([...target, ...decoys]));
       setPickedWords([]);
       setWordFlashIdx(0);
       sound.padNote(0, 0.2);
 
-      if (layout === 'column') {
+      if (layout === 'audio') {
+        const gapSec = ageGroup === '6-8' ? 2.15 : ageGroup === '9-11' ? 1.85 : 1.55;
+        setShowDurationSec(Math.max(3, nextSpan * gapSec));
+        speakWordList(
+          target,
+          (i) => setWordFlashIdx(i),
+          () => {
+            sound.tap();
+            setPhase('recall');
+          }
+        );
+      } else if (layout === 'column') {
         // Show ALL words simultaneously in a crisp numbered vertical column!
-        const secPerWord = ageGroup === '6-8' ? 1.55 : ageGroup === '9-11' ? 1.25 : 1.05;
-        const totalSec = Math.min(16, Math.max(4.5, 2.2 + nextSpan * secPerWord));
+        const secPerWord = ageGroup === '6-8' ? 1.9 : ageGroup === '9-11' ? 1.35 : 1.1;
+        const totalSec = Math.min(18, Math.max(5, 2.6 + nextSpan * secPerWord));
         setShowDurationSec(totalSec);
         timerRef.current = window.setTimeout(() => {
           setPhase('recall');
         }, Math.round(totalSec * 1000));
       } else {
-        const perWordMs = ageGroup === '6-8' ? 1450 : 1200;
+        const perWordMs = ageGroup === '6-8' ? 1750 : 1250;
         const stepNext = (cur: number) => {
           if (cur + 1 < target.length) {
             timerRef.current = window.setTimeout(() => {
@@ -334,7 +379,7 @@ export function SequenceSpanGame({
             </button>
           </div>
 
-          {subMode === 'words' && (
+          {subMode === 'words' ? (
             <div className="flex items-center gap-1 p-1 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold">
               <button
                 type="button"
@@ -357,6 +402,22 @@ export function SequenceSpanGame({
                 disabled={phase === 'show'}
                 onClick={() => {
                   sound.tap();
+                  setWordLayout('audio');
+                }}
+                className={`px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
+                  wordLayout === 'audio'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-blue-600 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/15'
+                }`}
+              >
+                <Headphones className="w-3.5 h-3.5" />
+                На слух
+              </button>
+              <button
+                type="button"
+                disabled={phase === 'show'}
+                onClick={() => {
+                  sound.tap();
                   setWordLayout('flash');
                 }}
                 className={`px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
@@ -369,6 +430,23 @@ export function SequenceSpanGame({
                 По одному
               </button>
             </div>
+          ) : (
+            <button
+              type="button"
+              disabled={phase === 'show'}
+              onClick={() => {
+                sound.tap();
+                setAudioDigits((v) => !v);
+              }}
+              className={`px-3.5 py-2.5 rounded-2xl border text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                audioDigits
+                  ? 'bg-blue-600 border-blue-700 text-white'
+                  : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-slate-600 dark:text-slate-300 hover:border-blue-400'
+              }`}
+            >
+              <Headphones className="w-3.5 h-3.5" />
+              {audioDigits ? 'Слуховой режим: ВКЛ' : 'Озвучивать на слух'}
+            </button>
           )}
         </div>
 
@@ -383,16 +461,32 @@ export function SequenceSpanGame({
                 exit={{ opacity: 0 }}
                 className="space-y-4 py-4"
               >
-                <div className="text-4xl">{subMode === 'words' ? '📋' : '🔢'}</div>
+                <div className="text-4xl">
+                  {subMode === 'words'
+                    ? wordLayout === 'audio'
+                      ? '🎧'
+                      : '📋'
+                    : audioDigits
+                      ? '🎧'
+                      : '🔢'}
+                </div>
                 <h2 className="font-display font-extrabold text-2xl">
                   {subMode === 'words'
-                    ? `Запомни ${span} слов в столбике`
-                    : `Запомни число из ${span} цифр`}
+                    ? wordLayout === 'audio'
+                      ? `Прослушай и запомни ${span} слов на слух`
+                      : `Запомни ${span} слов в столбике`
+                    : audioDigits
+                      ? `Прослушай ${span} цифр на слух`
+                      : `Запомни число из ${span} цифр`}
                 </h2>
                 <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
                   {subMode === 'words'
-                    ? '💡 Все слова появятся сразу вертикальным пронумерованным списком! Связывай их сверху вниз в весёлую историю.'
-                    : '💡 Совет мнемотехники: разбивай длинное число на удобные блоки по 2–3 цифры!'}
+                    ? wordLayout === 'audio'
+                      ? '🔊 Диктор медленно и чётко произнесёт слова. Представляй каждое слово как яркую картинку! При желании можно прослушать повторно.'
+                      : '💡 Все слова появятся сразу вертикальным пронумерованным списком! Связывай их сверху вниз в весёлую историю.'
+                    : audioDigits
+                      ? '🔊 Внимательно слушай цифры по порядку. В любой момент можно нажать «Послушать ещё раз».'
+                      : '💡 Совет мнемотехники: разбивай длинное число на удобные блоки по 2–3 цифры!'}
                 </p>
                 <button
                   type="button"
@@ -400,10 +494,25 @@ export function SequenceSpanGame({
                     startRef.current = Date.now();
                     launchRound(span);
                   }}
-                  className="btn-tactile btn-tactile-emerald h-13 px-8 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-base inline-flex items-center gap-2 cursor-pointer"
+                  className={`btn-tactile h-13 px-8 rounded-2xl text-white font-display font-bold text-base inline-flex items-center gap-2 cursor-pointer ${
+                    (subMode === 'words' && wordLayout === 'audio') ||
+                    (subMode === 'digits' && audioDigits)
+                      ? 'bg-blue-600 hover:bg-blue-700'
+                      : 'btn-tactile-emerald bg-emerald-600 hover:bg-emerald-700'
+                  }`}
                 >
-                  <Sparkles className="w-5 h-5" />
-                  Показать список!
+                  {(subMode === 'words' && wordLayout === 'audio') ||
+                  (subMode === 'digits' && audioDigits) ? (
+                    <>
+                      <Volume2 className="w-5 h-5" />
+                      Слушать!
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-5 h-5" />
+                      Показать список!
+                    </>
+                  )}
                 </button>
               </motion.div>
             )}
@@ -417,11 +526,24 @@ export function SequenceSpanGame({
                 className="space-y-5 py-6"
               >
                 <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                  Запоминай цифры
+                  {audioDigits ? 'Слушай цифры внимательно…' : 'Запоминай цифры'}
                 </p>
-                <div className="font-mono-num font-extrabold text-4xl sm:text-6xl tracking-widest text-slate-900 dark:text-white">
-                  {formatChunked(targetDigits)}
-                </div>
+                {audioDigits ? (
+                  <div className="flex flex-col items-center gap-3 py-4">
+                    <div className="w-20 h-20 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-lg animate-pulse">
+                      <Headphones className="w-9 h-9" />
+                    </div>
+                    <span className="text-sm font-display font-bold text-slate-500">
+                      {isSpeechSupported()
+                        ? `Произносим ${targetDigits.length} цифр…`
+                        : formatChunked(targetDigits)}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="font-mono-num font-extrabold text-4xl sm:text-6xl tracking-widest text-slate-900 dark:text-white">
+                    {formatChunked(targetDigits)}
+                  </div>
+                )}
                 <div className="w-52 h-2 rounded-full bg-slate-200 dark:bg-slate-800 mx-auto overflow-hidden">
                   <motion.div
                     className="h-full bg-emerald-500 rounded-full"
@@ -511,6 +633,33 @@ export function SequenceSpanGame({
               </motion.div>
             )}
 
+            {/* Gentle auditory mode (слуховая память) */}
+            {phase === 'show' && subMode === 'words' && wordLayout === 'audio' && (
+              <motion.div
+                key="show-audio"
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                className="space-y-5 py-8"
+              >
+                <span className="inline-block px-3.5 py-1 rounded-full bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-mono-num text-xs font-extrabold">
+                  🎧 Слово {Math.min(targetWords.length, wordFlashIdx + 1)} из {targetWords.length}
+                </span>
+                <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white mx-auto flex items-center justify-center shadow-xl animate-pulse">
+                  <Volume2 className="w-11 h-11" />
+                </div>
+                {!isSpeechSupported() ? (
+                  <div className="font-display font-extrabold text-3xl capitalize">
+                    {targetWords[wordFlashIdx]}
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
+                    Слушай внимательно и представляй картинку в голове…
+                  </p>
+                )}
+              </motion.div>
+            )}
+
             {/* Optional sequential flash mode */}
             {phase === 'show' && subMode === 'words' && wordLayout === 'flash' && (
               <motion.div
@@ -540,6 +689,22 @@ export function SequenceSpanGame({
                 <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                   Введи {targetDigits.length} цифр по порядку
                 </p>
+                {audioDigits && isSpeechSupported() && (
+                  <button
+                    type="button"
+                    disabled={replayingAudio}
+                    onClick={() => {
+                      setReplayingAudio(true);
+                      speakWordList(targetDigits.split(''), undefined, () =>
+                        setReplayingAudio(false)
+                      );
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-display font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    {replayingAudio ? 'Озвучиваю…' : 'Послушать цифры ещё раз'}
+                  </button>
+                )}
                 <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
                   {Array.from({ length: targetDigits.length }).map((_, i) => (
                     <span
@@ -615,8 +780,23 @@ export function SequenceSpanGame({
                 className="space-y-5"
               >
                 <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Восстанови столбик 1 → {targetWords.length} (среди слов есть лишние!)
+                  Восстанови порядок 1 → {targetWords.length}
+                  {wordLayout === 'audio' ? ' по памяти на слух' : ' (есть лишние слова)'}
                 </p>
+                {wordLayout === 'audio' && isSpeechSupported() && (
+                  <button
+                    type="button"
+                    disabled={replayingAudio}
+                    onClick={() => {
+                      setReplayingAudio(true);
+                      speakWordList(targetWords, undefined, () => setReplayingAudio(false));
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-display font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    {replayingAudio ? 'Озвучиваю…' : 'Послушать ещё раз'}
+                  </button>
+                )}
 
                 {/* Vertical numbered answer slots echoing the column memory layout! */}
                 <div className="grid sm:grid-cols-2 gap-4 items-start text-left">

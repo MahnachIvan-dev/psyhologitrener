@@ -33,6 +33,7 @@ export function SimonChainGame({
   onEmbeddedFinish,
   embeddedLabel,
 }: SimonChainGameProps) {
+  const ageGroup = useAppStore((s) => s.ageGroup);
   const bestChain = useAppStore((s) => s.bestRecords.simonChain);
   const updateBestRecord = useAppStore((s) => s.updateBestRecord);
   const recordSession = useAppStore((s) => s.recordSession);
@@ -59,33 +60,36 @@ export function SimonChainGame({
     setUserStep(0);
     setLitPad(null);
 
-    const stepMs = Math.max(360, 620 - seq.length * 18);
-    const holdMs = Math.round(stepMs * 0.62);
+    const baseStep = ageGroup === '6-8' ? 820 : ageGroup === '9-11' ? 680 : 600;
+    const minStep = ageGroup === '6-8' ? 540 : 380;
+    const stepMs = Math.max(minStep, baseStep - seq.length * 16);
+    const holdMs = Math.round(stepMs * 0.64);
 
     seq.forEach((pad, idx) => {
       const tOn = window.setTimeout(() => {
         setLitPad(pad);
         sound.padNote(pad, holdMs / 1000);
-      }, 420 + idx * stepMs);
+      }, 450 + idx * stepMs);
 
       const tOff = window.setTimeout(() => {
         setLitPad(null);
-      }, 420 + idx * stepMs + holdMs);
+      }, 450 + idx * stepMs + holdMs);
 
       timeoutsRef.current.push(tOn, tOff);
     });
 
     const tDone = window.setTimeout(() => {
       setPhase('input');
-    }, 460 + seq.length * stepMs);
+    }, 500 + seq.length * stepMs);
     timeoutsRef.current.push(tDone);
   };
 
   const startGame = () => {
     startRef.current = Date.now();
     const first = Math.floor(Math.random() * padCount);
-    const second = Math.floor(Math.random() * padCount);
-    const initial = [first, second];
+    // Gentle 1-note start for ages 6–8 so children gradually build confidence!
+    const initial =
+      ageGroup === '6-8' ? [first] : [first, Math.floor(Math.random() * padCount)];
     setSequence(initial);
     playSequence(initial);
   };
@@ -195,6 +199,16 @@ export function SimonChainGame({
         stepLabel={sequence.length ? `Длина: ${sequence.length}` : 'Старт'}
         streak={Math.max(0, sequence.length - 1)}
         accentColor="bg-indigo-600"
+        onHint={
+          phase === 'input' && sequence.length > 0
+            ? () => {
+                sound.hint();
+                playSequence(sequence);
+              }
+            : undefined
+        }
+        hintLabel="Послушать повтор"
+        hintDisabled={phase !== 'input'}
         extraRight={
           bestChain > 0 ? (
             <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-mono-num font-bold">

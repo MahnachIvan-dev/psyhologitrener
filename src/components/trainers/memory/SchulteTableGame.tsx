@@ -161,7 +161,7 @@ export function SchulteTableGame({
   const recordSession = useAppStore((s) => s.recordSession);
 
   const initialMode: SchulteModeId =
-    ageGroup === '6-8' ? '3x3' : ageGroup === '9-11' ? '4x4' : '5x5';
+    ageGroup === '6-8' ? '3x3' : ageGroup === '12-15' ? '5x5' : '4x4';
   const [mode, setMode] = useState<SchulteModeId>(initialMode);
 
   // Senior pro training toggles
